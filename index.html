@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#010818">
+    <title>Refyntra</title>
+    <meta name="description" content="Refyntra: gestiona tus partidos, entrena el reglamento y sigue tu forma física como árbitro.">
+    <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+    <!-- Aplicación instalable (PWA): icono en el escritorio o en el móvil -->
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Refyntra">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+    <button type="button" class="saltar" id="saltar">Saltar al contenido</button>
+    <div id="app"></div>
+
+    <noscript>
+        <p style="padding:2rem;font-family:sans-serif">Refyntra necesita JavaScript. Actívalo en tu navegador para usar la aplicación.</p>
+    </noscript>
+
+    <!-- Librería de gráficas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+    <!-- Funciones comunes -->
+    <script src="js/api.js"></script>
+    <script src="js/comun.js"></script>
+    <script src="js/plantillas.js"></script>
+    <script src="js/validacion.js"></script>
+    <script src="js/marcas.js"></script>
+    <script src="js/consejos.js"></script>
+    <script src="js/graficas.js"></script>
+    <script src="js/instalar.js"></script>
+
+    <!-- Una función por pantalla -->
+    <script src="js/paginas/portada.js"></script>
+    <script src="js/paginas/login.js"></script>
+    <script src="js/paginas/registro.js"></script>
+    <script src="js/paginas/privacidad.js"></script>
+    <script src="js/paginas/panel.js"></script>
+    <script src="js/paginas/partidos.js"></script>
+    <script src="js/paginas/partido.js"></script>
+    <script src="js/paginas/partido_form.js"></script>
+    <script src="js/paginas/estadisticas.js"></script>
+    <script src="js/paginas/test.js"></script>
+    <script src="js/paginas/test_resultado.js"></script>
+    <script src="js/paginas/test_historial.js"></script>
+    <script src="js/paginas/fisico.js"></script>
+    <script src="js/paginas/marca_form.js"></script>
+    <script src="js/paginas/entrenamientos.js"></script>
+    <script src="js/paginas/comparativa.js"></script>
+    <script src="js/paginas/perfil.js"></script>
+
+    <!-- El último: decide qué pantalla enseñar y arranca la aplicación -->
+    <script src="js/rutas.js"></script>
+</body>
+</html>

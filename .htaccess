@@ -1,0 +1,23 @@
+# Refyntra en el hosting
+
+# Siempre por HTTPS (hace falta para poder instalar la aplicación).
+# En el ordenador (localhost) no se fuerza, para poder seguir usando XAMPP.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP_HOST} !^localhost [NC]
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Tipo correcto para el manifiesto de la aplicación
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
+
+# El service worker no se guarda en caché, para que las actualizaciones lleguen enseguida
+<IfModule mod_headers.c>
+    <Files "sw.js">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>
