@@ -10,6 +10,11 @@
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
+# La carpeta .git (historial del código) y los archivos .git... no se pueden ver desde el navegador
+<IfModule mod_alias.c>
+    RedirectMatch 404 /\.git
+</IfModule>
+
 # Tipo correcto para el manifiesto de la aplicación
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
