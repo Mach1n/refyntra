@@ -108,8 +108,16 @@ function paginaPerfil(usuario) {
     });
 
     document.getElementById('form-datos').addEventListener('submit', perfilGuardarDatos);
-    document.getElementById('form-clave').addEventListener('submit', perfilCambiarClave);
-    document.getElementById('form-borrar').addEventListener('submit', perfilBorrarCuenta);
+    if (usuario.ejemplo) {
+        // La cuenta de ejemplo la usa todo el mundo: PHP no deja cambiar su contraseña ni borrarla
+        document.getElementById('t-pass').textContent = 'Cuenta de ejemplo';
+        document.getElementById('form-clave').outerHTML =
+            '<p class="apagado">Esta es la cuenta de ejemplo y la puede usar cualquiera, así que no se puede cambiar su contraseña ni borrarla. No guardes aquí datos personales.</p>';
+        document.getElementById('t-borrar').closest('section').remove();
+    } else {
+        document.getElementById('form-clave').addEventListener('submit', perfilCambiarClave);
+        document.getElementById('form-borrar').addEventListener('submit', perfilBorrarCuenta);
+    }
 }
 
 function perfilGuardarDatos(evento) {

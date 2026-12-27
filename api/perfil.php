@@ -11,6 +11,10 @@ $idUsuario = $usuario['id_usuario'];
 exigirPost();
 $datos = leerDatos();
 
+if (esCuentaEjemplo($usuario) && ($accion == 'cambiar_clave' || $accion == 'borrar_cuenta')) {
+    responderError('Es la cuenta de ejemplo: no se puede borrar ni cambiar su contraseña.', 403);
+}
+
 // ---------- Mis datos ----------
 if ($accion == 'guardar_datos') {
     $errores = [];

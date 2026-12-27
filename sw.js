@@ -7,7 +7,7 @@
  *
  * Si cambias algún archivo, sube el número de VERSION para que se renueve la copia.
  */
-var VERSION = 'refyntra-v8';
+var VERSION = 'refyntra-v9';
 
 var ARCHIVOS = [
     './',

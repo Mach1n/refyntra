@@ -6,6 +6,8 @@ Aplicación web para que los árbitros de fútbol lleven en un solo sitio lo que
 
 **[Ver la aplicación](https://refyntra.infinityfreeapp.com)** · Proyecto final de Desarrollo de Aplicaciones Web (DAW)
 
+Para probarla sin registrarte: `arbitro@refyntra.test` / `Demo1234!`. Es una cuenta compartida: no se puede borrar ni cambiar su contraseña, pero cualquiera puede ver y tocar sus datos de ejemplo.
+
 ![Portada de Refyntra](capturas/portada.webp)
 
 ## Qué hace
@@ -49,9 +51,8 @@ Algunas decisiones:
 2. Arranca **Apache** y **MySQL** desde el panel de XAMPP.
 3. En phpMyAdmin, importa `sql/refyntra.sql` (crea la base de datos `refyntra` con datos de ejemplo).
 4. Si tu MySQL no usa el usuario `root` sin contraseña, cámbialo en `config/config.php`.
-5. Abre http://localhost/refyntra/
+5. Abre http://localhost/refyntra/ (la cuenta de ejemplo también funciona aquí)
 
-Cuenta de ejemplo para la instalación local: `arbitro@refyntra.test` / `Demo1234!`
 
 ### Correos y contraseñas del servidor
 
@@ -61,7 +62,7 @@ Si ya tenías la base de datos creada, importa `sql/actualizacion_seguridad.sql`
 
 ## Pruebas automáticas
 
-42 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
+43 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
 
 ```
 node --test pruebas/api.test.mjs

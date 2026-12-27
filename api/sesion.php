@@ -68,6 +68,7 @@ if ($accion == 'yo') {
         'premium'       => esPremium($usuario),
         'premium_hasta' => $usuario['premium_hasta'],
         'fecha_pruebas' => $usuario['fecha_pruebas'],
+        'ejemplo'       => esCuentaEjemplo($usuario),
     ]]);
 }
 
@@ -190,7 +191,7 @@ if ($accion == 'pedir_clave') {
     }
 
     $usuario = fila('SELECT id_usuario, email FROM usuarios WHERE email = ? AND activo = 1', [$email]);
-    if ($usuario !== null && $limite == '') {
+    if ($usuario !== null && $limite == '' && !esCuentaEjemplo($usuario)) {
         // El enlace lleva un código al azar. En la base de datos solo se guarda su resumen
         $token = bin2hex(random_bytes(32));
         $minutos = $seguridad['enlace_minutos'];

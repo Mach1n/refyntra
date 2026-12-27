@@ -18,6 +18,9 @@ $config = [
         // Dirección de la web, para los enlaces de los correos. No se saca de la petición
         // porque quien la hace podría cambiarla y mandar el enlace a otra web.
         'url'             => 'http://localhost/refyntra/',
+        // Cuenta de ejemplo: su contraseña es pública (está en el README), así que no se deja
+        // cambiar ni borrar. Vacío = ninguna cuenta protegida.
+        'cuenta_ejemplo'  => 'arbitro@refyntra.test',
         'limite_partidos' => 20,
         'limite_tests'    => 10,
         'dias_prueba'     => 30,

@@ -178,6 +178,13 @@ function esPremium($usuario)
     return $usuario['premium_hasta'] >= date('Y-m-d');
 }
 
+// La cuenta de ejemplo la puede usar cualquiera, así que está protegida (ver config.php)
+function esCuentaEjemplo($usuario)
+{
+    global $config;
+    return $usuario['email'] === $config['app']['cuenta_ejemplo'];
+}
+
 // Comprueba que una fecha tiene el formato 2026-10-05 y existe
 function fechaValida($fecha)
 {

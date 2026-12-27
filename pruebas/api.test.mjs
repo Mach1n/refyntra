@@ -481,6 +481,26 @@ describe('Perfil', () => {
         assert.equal((await visitante.enviar('sesion', 'login', { email: arbitro.email, password: nueva })).ok, true);
     });
 
+    test('la cuenta de ejemplo se puede usar, pero no borrar ni cambiar su contraseña', async () => {
+        const ejemplo = { email: 'arbitro@refyntra.test', password: 'Demo1234!' };
+        const visitante = new Visitante();
+        assert.equal((await visitante.enviar('sesion', 'login', ejemplo)).ok, true);
+        assert.equal((await visitante.leer('sesion', 'yo')).usuario.ejemplo, true);
+        await crearPartido(visitante);
+
+        const cambio = await visitante.enviar('perfil', 'cambiar_clave', { actual: ejemplo.password, nueva: 'Otra-clave-nueva-2' });
+        assert.equal(cambio.codigo, 403);
+        assert.equal((await visitante.enviar('perfil', 'borrar_cuenta', { clave: ejemplo.password })).codigo, 403);
+        // Tampoco se manda el correo para recuperarla
+        sql('DELETE FROM intentos');
+        correos.length = 0;
+        assert.equal((await visitante.enviar('sesion', 'pedir_clave', { email: ejemplo.email })).ok, true);
+        assert.equal(correos.length, 0);
+
+        assert.equal((await new Visitante().enviar('sesion', 'login', ejemplo)).ok, true);
+        assert.equal((await (await nuevoArbitro()).leer('sesion', 'yo')).usuario.ejemplo, false);
+    });
+
     test('borrar la cuenta exige la contraseña, cierra la sesión y no afecta a los demás', async () => {
         const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
         await crearPartido(ana);
