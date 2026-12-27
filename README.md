@@ -83,6 +83,8 @@ Hace falta Node.js 24 o posterior. En Windows con XAMPP arrancan su propio MySQL
 | `sql/` | Script de la base de datos (`refyntra_hosting.sql` es la versión para un hosting, sin `CREATE DATABASE`) |
 | `pruebas/` | Pruebas automáticas de la API |
 
+Las reglas para cambiar el código están en [AGENTS.md](AGENTS.md).
+
 ## Próximos pasos
 
 - Estadísticas de las decisiones acertadas y mejorables por tipo de incidencia.
