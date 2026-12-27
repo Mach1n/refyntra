@@ -7,7 +7,7 @@
  *
  * Si cambias algún archivo, sube el número de VERSION para que se renueve la copia.
  */
-var VERSION = 'refyntra-v5';
+var VERSION = 'refyntra-v6';
 
 var ARCHIVOS = [
     './',
@@ -15,7 +15,7 @@ var ARCHIVOS = [
     'manifest.webmanifest',
     'css/estilos.css',
     'js/api.js', 'js/comun.js', 'js/plantillas.js', 'js/validacion.js', 'js/marcas.js',
-    'js/consejos.js', 'js/graficas.js', 'js/instalar.js', 'js/rutas.js',
+    'js/consejos.js', 'js/graficas.js', 'js/instalar.js', 'js/fondo.js', 'js/rutas.js',
     'js/paginas/portada.js', 'js/paginas/login.js', 'js/paginas/registro.js', 'js/paginas/privacidad.js',
     'js/paginas/panel.js', 'js/paginas/partidos.js', 'js/paginas/partido.js', 'js/paginas/partido_form.js',
     'js/paginas/estadisticas.js', 'js/paginas/test.js', 'js/paginas/test_resultado.js',

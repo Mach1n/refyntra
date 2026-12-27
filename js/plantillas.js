@@ -40,17 +40,19 @@ function dibujarPublica(opciones) {
         <footer class="pie-publico">
             <div class="pie-interior">
                 <div class="pie-marca">
-                    <img src="images/logo.svg" alt="Refyntra" width="158" height="36">
-                    <p>Gestiona. Entrena. Pita. Evoluciona.</p>
+                    <a class="logo" href="#" aria-label="Refyntra, inicio"><img src="images/logo.svg" alt="Refyntra" width="158" height="36"></a>
+                    <p>Diario de partidos, reglamento y preparación física para árbitros de fútbol.</p>
                 </div>
                 <nav aria-label="Pie de página">
                     <a href="#registro">Crear cuenta</a>
                     <a href="#login">Iniciar sesión</a>
                     <a href="#privacidad">Política de privacidad</a>
-                    <button type="button" class="enlace-boton" data-cambiar-tema></button>
                 </nav>
             </div>
-            <p class="pie-copy">© 2026 Refyntra · Proyecto FCT (DAW)</p>
+            <div class="pie-copy">
+                <p>© 2026 Refyntra · Proyecto FCT (DAW)</p>
+                <button type="button" class="enlace-boton" data-cambiar-tema></button>
+            </div>
         </footer>`;
 }
 
