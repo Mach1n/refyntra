@@ -135,11 +135,7 @@ function perfilCambiarClave(evento) {
     if (validarFormulario(formulario) === false) {
         return;
     }
-    var datos = {
-        actual: document.getElementById('actual').value,
-        nueva: document.getElementById('nueva').value
-    };
-    llamarApi('perfil', 'cambiar_clave', datos, function (respuesta) {
+    llamarApi('perfil', 'cambiar_clave', datosDelFormulario(formulario), function (respuesta) {
         if (respuesta.ok) {
             formulario.reset();
             mostrarAviso('ok', 'Contraseña cambiada.');

@@ -38,7 +38,10 @@ Algunas decisiones:
 - **Sin framework:** el objetivo era entender y programar cada pieza (rutas, llamadas a la API, validación).
 - **El servidor no se fía del navegador:** vuelve a validar los datos y corrige los tests con la base de datos antes de guardar la nota.
 - **Cada consulta comprueba de quién es el dato:** cambiar el `id` de la URL no da acceso a los partidos de otra persona.
-- **Seguridad básica:** consultas preparadas, contraseñas con bcrypt, cookie de sesión `HttpOnly` y `SameSite=Strict`, y una cabecera propia contra CSRF.
+- **Seguridad básica:** consultas preparadas, contraseñas con bcrypt, cookie de sesión `Secure`, `HttpOnly` y `SameSite=Strict`, y una cabecera propia contra CSRF.
+
+- **Bloqueo por intentos:** 5 contraseñas falladas en la misma cuenta y desde la misma IP bloquean el acceso 15 minutos. Se mira también la IP para que nadie pueda dejar fuera a otra persona.
+- **Recuperar la contraseña:** el enlace dura una hora y sirve una sola vez. En la base de datos solo se guarda su resumen (SHA-256), y al usarlo se cierran las sesiones abiertas.
 
 ## Probarlo en local (XAMPP)
 
@@ -50,9 +53,15 @@ Algunas decisiones:
 
 Cuenta de ejemplo para la instalación local: `arbitro@refyntra.test` / `Demo1234!`
 
+### Correos y contraseñas del servidor
+
+Para que se envíen los correos de recuperación, copia `config/local.ejemplo.php` como `config/local.php` y pon los datos de una cuenta SMTP. Ese archivo no se sube a GitHub. Sin él, todo lo demás funciona igual.
+
+Si ya tenías la base de datos creada, importa `sql/actualizacion_seguridad.sql`: añade las tablas nuevas sin borrar nada.
+
 ## Pruebas automáticas
 
-26 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
+42 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
 
 ```
 node --test pruebas/api.test.mjs
@@ -75,7 +84,6 @@ Hace falta Node.js 24 o posterior. En Windows con XAMPP arrancan su propio MySQL
 
 ## Próximos pasos
 
-- Recuperar la contraseña por correo y bloquear los intentos de acceso repetidos.
 - Estadísticas de las decisiones acertadas y mejorables por tipo de incidencia.
 - Apuntar partidos sin conexión.
 

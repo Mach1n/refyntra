@@ -158,7 +158,9 @@ function mostrarAviso(tipo, texto) {
         aviso.setAttribute('role', 'status');
     }
     aviso.textContent = texto;
-    contenido.insertBefore(aviso, contenido.firstChild);
+    // En las pantallas de acceso va dentro de la tarjeta: arriba del todo lo taparía la cabecera
+    var caja = contenido.querySelector('.acceso-tarjeta') || contenido;
+    caja.insertBefore(aviso, caja.firstChild);
     window.scrollTo(0, 0);
 }
 

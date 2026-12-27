@@ -11,7 +11,7 @@
 -- ============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS entrenamientos, marcas_fisicas, minimos_federativos, pruebas_fisicas,
+DROP TABLE IF EXISTS intentos, recuperaciones, entrenamientos, marcas_fisicas, minimos_federativos, pruebas_fisicas,
   respuestas_test, tests_realizados, opciones, preguntas, temas_reglamento,
   incidencias, tipos_incidencia, partidos, suscripciones, usuarios, categorias, colegios;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -226,6 +226,31 @@ CREATE TABLE entrenamientos (
   notas            VARCHAR(255) NULL,
   PRIMARY KEY (id_entrenamiento),
   CHECK (esfuerzo_rpe BETWEEN 1 AND 10),
+  FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------- Seguridad de las cuentas ----------
+-- Contraseñas falladas y correos de recuperación pedidos, para limitar los intentos (se borran a los 2 días)
+CREATE TABLE intentos (
+  id_intento  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  tipo        VARCHAR(10) NOT NULL,
+  cuenta_hash CHAR(64) NOT NULL,            -- resumen (SHA-256) del correo escrito, exista o no la cuenta
+  ip          VARCHAR(45) NOT NULL,
+  fecha       DATETIME NOT NULL,
+  PRIMARY KEY (id_intento),
+  INDEX idx_intentos_cuenta (tipo, cuenta_hash, fecha),
+  INDEX idx_intentos_ip (tipo, ip, fecha),
+  CHECK (tipo IN ('acceso','correo'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Enlaces para cambiar la contraseña olvidada
+CREATE TABLE recuperaciones (
+  id_recuperacion INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_usuario      INT UNSIGNED NOT NULL,
+  token_hash      CHAR(64) NOT NULL,        -- resumen (SHA-256): con la base de datos no se puede usar el enlace
+  caduca          DATETIME NOT NULL,
+  PRIMARY KEY (id_recuperacion),
+  UNIQUE (token_hash),
   FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

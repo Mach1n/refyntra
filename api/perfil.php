@@ -58,8 +58,10 @@ if ($accion == 'cambiar_clave') {
     if (count($errores) > 0) {
         responderError('Revisa los campos marcados.', 422, $errores);
     }
-    consulta('UPDATE usuarios SET password_hash = ? WHERE id_usuario = ?', [password_hash($nueva, PASSWORD_BCRYPT), $idUsuario]);
-    session_regenerate_id(true);
+    $hash = password_hash($nueva, PASSWORD_BCRYPT);
+    consulta('UPDATE usuarios SET password_hash = ? WHERE id_usuario = ?', [$hash, $idUsuario]);
+    consulta('DELETE FROM recuperaciones WHERE id_usuario = ?', [$idUsuario]);
+    iniciarSesion($idUsuario, $hash);   // esta sesión sigue; las de otros dispositivos se cierran
     responder(['ok' => true]);
 }
 

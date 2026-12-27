@@ -80,9 +80,15 @@ function valor($sql, $valores = [])
 
 
 // ---------- 2. Sesión ----------
+// La cookie de sesión solo viaja por HTTPS, menos en el propio ordenador (XAMPP), que no lo tiene.
+// Es la misma regla que en .htaccess, que fuerza HTTPS en todo lo que no sea localhost.
+$servidor = preg_replace('/:\d+$/', '', strtolower($_SERVER['HTTP_HOST'] ?? ''));
+$enLocal = in_array($servidor, ['localhost', '127.0.0.1']);
+
 session_set_cookie_params([
     'lifetime' => 0,          // la cookie dura hasta cerrar el navegador
     'path'     => '/',
+    'secure'   => !$enLocal,
     'httponly' => true,       // JavaScript no puede leer la cookie de sesión
     'samesite' => 'Strict',   // otras webs no pueden usar nuestra sesión
 ]);
@@ -126,7 +132,27 @@ function usuarioActual()
     if (empty($_SESSION['id_usuario'])) {
         return null;
     }
-    return fila('SELECT * FROM usuarios WHERE id_usuario = ? AND activo = 1', [$_SESSION['id_usuario']]);
+    $usuario = fila('SELECT * FROM usuarios WHERE id_usuario = ? AND activo = 1', [$_SESSION['id_usuario']]);
+    // Si la contraseña ha cambiado desde que se inició esta sesión, la sesión ya no vale.
+    // Así, al recuperar una cuenta se echa a quien estuviera dentro.
+    if ($usuario === null || ($_SESSION['huella'] ?? '') !== huellaClave($usuario['password_hash'])) {
+        return null;
+    }
+    return $usuario;
+}
+
+// Resumen de la contraseña guardada: cambia cada vez que se cambia la contraseña
+function huellaClave($passwordHash)
+{
+    return hash('sha256', $passwordHash);
+}
+
+// Deja la sesión iniciada con este usuario
+function iniciarSesion($idUsuario, $passwordHash)
+{
+    session_regenerate_id(true);   // nuevo id de sesión al entrar (más seguro)
+    $_SESSION['id_usuario'] = $idUsuario;
+    $_SESSION['huella'] = huellaClave($passwordHash);
 }
 
 // Para las acciones privadas: si no hay sesión, contesta con error y el JavaScript manda al login

@@ -411,6 +411,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 }
 .acceso-tarjeta.ancha { max-width: 600px; }
 .acceso-tarjeta > .apagado { margin-bottom: 1.25rem; }
+.enlace-olvido { margin: 1rem 0 0; text-align: center; }
 .acceso-separador { margin: 1.25rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--borde); color: var(--apagado); text-align: center; }
 
 /* ---------- Portada ---------- */

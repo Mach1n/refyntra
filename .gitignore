@@ -2,3 +2,6 @@
 .DS_Store
 Thumbs.db
 
+
+# Contraseñas de la base de datos y del correo
+config/local.php

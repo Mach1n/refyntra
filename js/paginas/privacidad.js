@@ -14,6 +14,7 @@ function paginaPrivacidad() {
             <p>Únicamente para ofrecerte las funciones de Refyntra: tu diario, tus estadísticas, tu formación y tu seguimiento físico. No vendemos ni cedemos tus datos.</p>
             <h2>Base legal y conservación</h2>
             <p>El tratamiento se basa en tu consentimiento al registrarte. Conservamos los datos mientras mantengas la cuenta.</p>
+            <p>Para frenar a quien prueba contraseñas guardamos temporalmente la dirección IP y un resumen (hash) del correo de cada acceso fallido y de cada petición para recuperar la contraseña. Los de más de dos días se borran con el siguiente intento. Si pides recuperarla, usamos tu correo para enviarte el enlace.</p>
             <h2>Tus derechos</h2>
             <p>Puedes acceder, rectificar y suprimir tus datos. Desde <strong>Perfil</strong> puedes cambiar tus datos y eliminar tu cuenta: se borran también todos tus partidos, tests, marcas y entrenamientos.</p>
             <h2>Cookies</h2>

@@ -14,6 +14,8 @@ var RUTAS = {
     '':               { funcion: paginaPortada,       privada: false },
     'login':          { funcion: paginaLogin,         privada: false },
     'registro':       { funcion: paginaRegistro,      privada: false },
+    'recuperar':      { funcion: paginaRecuperar,     privada: false },
+    'nueva_clave':    { funcion: paginaNuevaClave,    privada: false },
     'privacidad':     { funcion: paginaPrivacidad,    privada: false },
 
     'panel':          { funcion: paginaPanel,         privada: true, menu: 'panel' },

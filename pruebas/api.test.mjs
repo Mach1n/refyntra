@@ -5,9 +5,10 @@
  *
  * Con XAMPP no hay que preparar nada: arranca su propio MySQL temporal (ver entorno.mjs).
  */
-import { after, before, describe, test } from 'node:test';
+import { createHash } from 'node:crypto';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrancar, parar, sql, nuevoArbitro, nuevoArbitroGratuito, Visitante, CLAVE } from './entorno.mjs';
+import { arrancar, parar, sql, correos, cookieEn, nuevoArbitro, nuevoArbitroGratuito, Visitante, CLAVE } from './entorno.mjs';
 
 before(arrancar);
 after(parar);
@@ -85,6 +86,173 @@ describe('Sesión', () => {
     test('no puede haber dos cuentas con el mismo correo, aunque cambien las mayúsculas', async () => {
         const arbitro = await nuevoArbitro();
         await assert.rejects(nuevoArbitro({ email: arbitro.email.toUpperCase() }), /Ya existe una cuenta/);
+    });
+});
+
+
+describe('Bloqueo por intentos', () => {
+    const entrar = (email, password) => new Visitante().enviar('sesion', 'login', { email, password });
+
+    async function fallarVeces(email, veces) {
+        for (let i = 0; i < veces; i++) {
+            assert.equal((await entrar(email, 'incorrecta')).codigo, 401);
+        }
+    }
+
+    beforeEach(() => sql('DELETE FROM intentos'));
+
+    test('tras 5 fallos no se entra ni con la contraseña buena, y las demás cuentas siguen igual', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        await fallarVeces(ana.email, 5);
+        assert.equal((await entrar(ana.email, CLAVE)).codigo, 429);
+        assert.equal((await entrar(luis.email, CLAVE)).ok, true);
+        // Quien ya estaba dentro no se ve afectado
+        assert.equal((await ana.leer('partidos', 'listar')).ok, true);
+    });
+
+    test('el bloqueo se acaba a los 15 minutos, aunque se siga probando', async () => {
+        const arbitro = await nuevoArbitro();
+        await fallarVeces(arbitro.email, 5);
+        sql('UPDATE intentos SET fecha = fecha - INTERVAL 14 MINUTE');
+        assert.equal((await entrar(arbitro.email, CLAVE)).codigo, 429);
+        sql('UPDATE intentos SET fecha = fecha - INTERVAL 1 MINUTE');
+        assert.equal((await entrar(arbitro.email, CLAVE)).ok, true);
+    });
+
+    test('entrar bien pone el contador a cero', async () => {
+        const arbitro = await nuevoArbitro();
+        await fallarVeces(arbitro.email, 4);
+        assert.equal((await entrar(arbitro.email, CLAVE)).ok, true);
+        await fallarVeces(arbitro.email, 4);
+        assert.equal((await entrar(arbitro.email, CLAVE)).ok, true);
+    });
+
+    test('los fallos de otra persona en otra IP no te dejan fuera', async () => {
+        const arbitro = await nuevoArbitro();
+        await fallarVeces(arbitro.email, 5);
+        sql("UPDATE intentos SET ip = '203.0.113.7'");
+        assert.equal((await entrar(arbitro.email, CLAVE)).ok, true);
+    });
+
+    test('mandar muchos intentos a la vez no se salta el límite', async () => {
+        const arbitro = await nuevoArbitro();
+        const respuestas = await Promise.all(Array.from({ length: 12 }, () => entrar(arbitro.email, 'incorrecta')));
+        assert.equal(respuestas.filter((respuesta) => respuesta.codigo === 401).length, 5);
+    });
+
+    test('probar muchas cuentas desde la misma IP también se bloquea', async () => {
+        const arbitro = await nuevoArbitro();
+        for (let i = 0; i < 30; i++) {
+            sql(`INSERT INTO intentos (tipo, cuenta_hash, ip, fecha) SELECT tipo, SHA2('otra${i}', 256), ip, fecha FROM
+                 (SELECT 'acceso' AS tipo, '127.0.0.1' AS ip, NOW() AS fecha) AS datos`);
+        }
+        assert.equal((await entrar(arbitro.email, CLAVE)).codigo, 429);
+    });
+});
+
+
+describe('Cookie de sesión', () => {
+    test('solo viaja por HTTPS, menos en el propio ordenador', async () => {
+        const web = await cookieEn('refyntra.infinityfreeapp.com');
+        assert.match(web, /; secure/i);
+        assert.match(web, /; HttpOnly/i);
+        assert.match(web, /; SameSite=Strict/i);
+        assert.doesNotMatch(await cookieEn('localhost:8080'), /; secure/i);
+        assert.match(await cookieEn('localhost.example.com'), /; secure/i);
+    });
+});
+
+
+describe('Recuperar la contraseña', () => {
+    const NUEVA = 'Clave-recuperada-3';
+    const pedir = (email) => new Visitante().enviar('sesion', 'pedir_clave', { email });
+    const cambiar = (token, password = NUEVA) => new Visitante().enviar('sesion', 'nueva_clave', { token, password });
+    const entrar = (email, password) => new Visitante().enviar('sesion', 'login', { email, password });
+
+    async function pedirToken(email) {
+        assert.equal((await pedir(email)).ok, true);
+        return correos.at(-1).texto.match(/#nueva_clave\?token=([0-9a-f]{64})\n/)[1];
+    }
+
+    beforeEach(() => {
+        sql('DELETE FROM intentos');
+        correos.length = 0;
+    });
+
+    test('el enlace del correo cambia la contraseña y cierra las sesiones abiertas', async () => {
+        const arbitro = await nuevoArbitro();
+        const token = await pedirToken(arbitro.email.toUpperCase());
+        assert.equal(correos.length, 1);
+        assert.equal(correos[0].para, arbitro.email);
+        assert.equal(correos[0].asunto, 'Cambia tu contraseña de Refyntra');
+        assert.ok(correos[0].texto.includes('https://refyntra.test/#nueva_clave?token='));
+
+        assert.equal((await arbitro.leer('partidos', 'listar')).ok, true);   // pedirlo no cambia nada todavía
+        assert.equal((await cambiar(token)).ok, true);
+        assert.equal((await arbitro.leer('partidos', 'listar')).codigo, 401);
+        assert.equal((await entrar(arbitro.email, CLAVE)).codigo, 401);
+        assert.equal((await entrar(arbitro.email, NUEVA)).ok, true);
+    });
+
+    test('cada enlace sirve una vez, y al pedir otro el anterior deja de valer', async () => {
+        const arbitro = await nuevoArbitro();
+        const primero = await pedirToken(arbitro.email);
+        const segundo = await pedirToken(arbitro.email);
+        assert.equal((await cambiar(primero)).codigo, 410);
+        const aLaVez = await Promise.all([cambiar(segundo), cambiar(segundo), cambiar(segundo)]);
+        assert.equal(aLaVez.filter((respuesta) => respuesta.ok).length, 1);
+        assert.equal((await cambiar(segundo)).codigo, 410);
+    });
+
+    test('el enlace caduca a la hora', async () => {
+        const token = await pedirToken((await nuevoArbitro()).email);
+        sql('UPDATE recuperaciones SET caduca = caduca - INTERVAL 60 MINUTE');
+        assert.equal((await cambiar(token)).codigo, 410);
+    });
+
+    test('una contraseña corta se rechaza sin gastar el enlace', async () => {
+        const token = await pedirToken((await nuevoArbitro()).email);
+        assert.equal((await cambiar(token, 'corta')).codigo, 422);
+        assert.equal((await cambiar(token)).ok, true);
+    });
+
+    test('no valen códigos inventados ni el resumen guardado en la base de datos', async () => {
+        const token = await pedirToken((await nuevoArbitro()).email);
+        const resumen = createHash('sha256').update(token).digest('hex');
+        for (const falso of ['', 'a'.repeat(64), resumen, null, ['x']]) {
+            assert.equal((await cambiar(falso)).codigo, 410);
+        }
+    });
+
+    test('contesta lo mismo si la cuenta no existe, pero no envía nada', async () => {
+        const arbitro = await nuevoArbitro();
+        assert.deepEqual(await pedir('nadie@pruebas.test'), await pedir(arbitro.email));
+        assert.deepEqual(correos.map((correo) => correo.para), [arbitro.email]);
+    });
+
+    test('solo se envían 3 correos por hora a la misma cuenta', async () => {
+        const arbitro = await nuevoArbitro();
+        for (let i = 0; i < 5; i++) {
+            assert.equal((await pedir(arbitro.email)).ok, true);
+        }
+        assert.equal(correos.length, 3);
+    });
+
+    test('desde la misma IP solo se pueden pedir 10 por hora', async () => {
+        for (let i = 0; i < 10; i++) {
+            assert.equal((await pedir(`nadie${i}@pruebas.test`)).ok, true);
+        }
+        assert.equal((await pedir('nadie10@pruebas.test')).codigo, 429);
+    });
+
+    test('recuperar la contraseña quita el bloqueo por intentos', async () => {
+        const arbitro = await nuevoArbitro();
+        for (let i = 0; i < 5; i++) {
+            await entrar(arbitro.email, 'incorrecta');
+        }
+        assert.equal((await entrar(arbitro.email, CLAVE)).codigo, 429);
+        await cambiar(await pedirToken(arbitro.email));
+        assert.equal((await entrar(arbitro.email, NUEVA)).ok, true);
     });
 });
 
@@ -298,9 +466,15 @@ describe('Perfil', () => {
     test('para cambiar la contraseña hace falta la actual', async () => {
         const arbitro = await nuevoArbitro();
         const nueva = 'Otra-clave-nueva-2';
+        const otroDispositivo = new Visitante();
+        await otroDispositivo.enviar('sesion', 'login', { email: arbitro.email, password: CLAVE });
         const mal = await arbitro.enviar('perfil', 'cambiar_clave', { actual: 'incorrecta', nueva });
         assert.equal(mal.codigo, 422);
         assert.equal((await arbitro.enviar('perfil', 'cambiar_clave', { actual: CLAVE, nueva })).ok, true);
+
+        // La sesión desde la que se cambia sigue abierta; las de otros dispositivos se cierran
+        assert.equal((await arbitro.leer('partidos', 'listar')).ok, true);
+        assert.equal((await otroDispositivo.leer('partidos', 'listar')).codigo, 401);
 
         const visitante = new Visitante();
         assert.equal((await visitante.enviar('sesion', 'login', { email: arbitro.email, password: CLAVE })).codigo, 401);

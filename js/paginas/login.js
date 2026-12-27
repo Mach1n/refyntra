@@ -25,6 +25,7 @@ function paginaLogin() {
                         </label>
                         <button type="submit" class="btn btn-primario btn-bloque btn-grande" id="boton-entrar">Entrar</button>
                     </form>
+                    <p class="enlace-olvido"><a href="#recuperar">¿Has olvidado tu contraseña?</a></p>
                     <p class="acceso-separador"><span>¿Aún no tienes cuenta?</span></p>
                     <a class="btn btn-secundario btn-bloque" href="#registro">Crear cuenta gratis</a>
                 </div>
