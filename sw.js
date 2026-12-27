@@ -7,7 +7,7 @@
  *
  * Si cambias algún archivo, sube el número de VERSION para que se renueve la copia.
  */
-var VERSION = 'refyntra-v7';
+var VERSION = 'refyntra-v8';
 
 var ARCHIVOS = [
     './',
@@ -30,7 +30,10 @@ var ARCHIVOS = [
 self.addEventListener('install', function (evento) {
     evento.waitUntil(
         caches.open(VERSION).then(function (cache) {
-            return cache.addAll(ARCHIVOS);
+            // 'reload': los pide al servidor aunque el navegador tenga una copia antigua
+            return cache.addAll(ARCHIVOS.map(function (archivo) {
+                return new Request(archivo, { cache: 'reload' });
+            }));
         })
     );
     self.skipWaiting();
@@ -70,7 +73,8 @@ self.addEventListener('fetch', function (evento) {
             }
             return respuesta;
         }).catch(function () {
-            return caches.match(peticion).then(function (guardada) {
+            // ignoreSearch: "js/api.js?v=8" también vale con la copia de "js/api.js"
+            return caches.match(peticion, { ignoreSearch: true }).then(function (guardada) {
                 return guardada || caches.match('index.html');
             });
         })

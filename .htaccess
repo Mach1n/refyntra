@@ -20,9 +20,10 @@
     AddType application/manifest+json .webmanifest
 </IfModule>
 
-# El service worker no se guarda en caché, para que las actualizaciones lleguen enseguida
+# El navegador pregunta siempre si hay una versión nueva del código, para que las actualizaciones
+# lleguen enseguida. Sin esto, InfinityFree le dice que use su copia durante 30 días.
 <IfModule mod_headers.c>
-    <Files "sw.js">
+    <FilesMatch "\.(html|css|js)$">
         Header set Cache-Control "no-cache"
-    </Files>
+    </FilesMatch>
 </IfModule>
