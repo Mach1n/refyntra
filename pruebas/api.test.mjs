@@ -142,10 +142,10 @@ describe('Bloqueo por intentos', () => {
 
     test('probar muchas cuentas desde la misma IP también se bloquea', async () => {
         const arbitro = await nuevoArbitro();
-        for (let i = 0; i < 30; i++) {
-            sql(`INSERT INTO intentos (tipo, cuenta_hash, ip, fecha) SELECT tipo, SHA2('otra${i}', 256), ip, fecha FROM
-                 (SELECT 'acceso' AS tipo, '127.0.0.1' AS ip, NOW() AS fecha) AS datos`);
-        }
+        await fallarVeces('nadie@pruebas.test', 1);
+        // Copiamos ese fallo 29 veces, cada una con una cuenta distinta
+        sql(`INSERT INTO intentos (tipo, cuenta_hash, ip, fecha)
+             SELECT i.tipo, SHA2(p.id_pregunta, 256), i.ip, i.fecha FROM intentos i JOIN preguntas p ON p.id_pregunta <= 29`);
         assert.equal((await entrar(arbitro.email, CLAVE)).codigo, 429);
     });
 });
