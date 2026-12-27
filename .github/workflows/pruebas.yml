@@ -1,0 +1,44 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Pruebas de la API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.4
+        env:
+          MYSQL_ROOT_PASSWORD: pruebas
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -uroot -ppruebas"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Comprobar la sintaxis de PHP y JavaScript
+        run: |
+          find api config pruebas -name '*.php' -print0 | xargs -0 -n1 php -l
+          find js sw.js pruebas \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+      - name: Pruebas de la API
+        run: node --test pruebas/api.test.mjs
+        env:
+          BD_HOST: 127.0.0.1
+          BD_CLAVE: pruebas

@@ -1,10 +1,46 @@
 # Refyntra
 
-Aplicación web para árbitros de fútbol: diario de partidos e incidencias, estadísticas, test de reglamento y preparación física. Proyecto FCT (DAW).
+[![Pruebas](https://github.com/Mach1n/refyntra/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Mach1n/refyntra/actions/workflows/pruebas.yml)
 
-**Tecnologías:** HTML, CSS y JavaScript · API en PHP 8 (PDO) · MySQL / MariaDB · Chart.js.
+Aplicación web para que los árbitros de fútbol lleven en un solo sitio lo que suelen tener repartido entre libretas, hojas de cálculo y PDF: sus partidos, el reglamento y la preparación de las pruebas físicas.
 
-## Instalación (XAMPP)
+**[Ver la aplicación](https://refyntra.infinityfreeapp.com)** · Proyecto final de Desarrollo de Aplicaciones Web (DAW)
+
+![Portada de Refyntra](capturas/portada.webp)
+
+## Qué hace
+
+- **Diario de partidos:** resultado, tarjetas, rol, autoevaluación e incidencias minuto a minuto.
+- **Estadísticas:** evolución de la autoevaluación, resumen por competición y aciertos por regla.
+- **Tests de reglamento:** 340 preguntas de las 17 reglas, con explicación y un modo para repasar solo los fallos.
+- **Seguimiento físico:** marcas y entrenamientos, comparados con los mínimos de cada categoría y sexo.
+- **Cuentas:** plan gratuito con límites y 30 días de Premium de prueba. El pago no está implementado.
+
+![Panel con el resumen de la temporada](capturas/panel.webp)
+
+| Panel en el móvil | Test de reglamento | Comparativa con los mínimos |
+|---|---|---|
+| ![Panel en el móvil](capturas/movil-panel.webp) | ![Pregunta corregida con su explicación](capturas/movil-test.webp) | ![Marcas frente al mínimo](capturas/movil-comparativa.webp) |
+
+Las capturas usan los datos de ejemplo.
+
+## Cómo está hecho
+
+| Parte | Tecnología |
+|---|---|
+| Interfaz | HTML, CSS y JavaScript sin framework, en una sola página; Chart.js para las gráficas |
+| API | PHP 8 con PDO; contesta siempre en JSON |
+| Base de datos | MySQL / MariaDB, 16 tablas |
+| Pruebas | `node:test`, ejecutadas en GitHub Actions |
+
+Algunas decisiones:
+
+- **Sin framework:** el objetivo era entender y programar cada pieza (rutas, llamadas a la API, validación).
+- **El servidor no se fía del navegador:** vuelve a validar los datos y corrige los tests con la base de datos antes de guardar la nota.
+- **Cada consulta comprueba de quién es el dato:** cambiar el `id` de la URL no da acceso a los partidos de otra persona.
+- **Seguridad básica:** consultas preparadas, contraseñas con bcrypt, cookie de sesión `HttpOnly` y `SameSite=Strict`, y una cabecera propia contra CSRF.
+
+## Probarlo en local (XAMPP)
 
 1. Copia esta carpeta a `C:\xampp\htdocs\refyntra`.
 2. Arranca **Apache** y **MySQL** desde el panel de XAMPP.
@@ -12,12 +48,17 @@ Aplicación web para árbitros de fútbol: diario de partidos e incidencias, est
 4. Si tu MySQL no usa el usuario `root` sin contraseña, cámbialo en `config/config.php`.
 5. Abre http://localhost/refyntra/
 
-## Cuenta de demostración
+Cuenta de ejemplo para la instalación local: `arbitro@refyntra.test` / `Demo1234!`
 
-- Email: `arbitro@refyntra.test`
-- Contraseña: `Demo1234!`
+## Pruebas automáticas
 
-Tiene Premium y partidos, tests y marcas de ejemplo.
+26 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
+
+```
+node --test pruebas/api.test.mjs
+```
+
+Hace falta Node.js 24 o posterior. En Windows con XAMPP arrancan su propio MySQL temporal, así que no tocan tus datos. En otro sistema, indica un servidor de pruebas con `BD_HOST`, `BD_USUARIO` y `BD_CLAVE`.
 
 ## Estructura
 
@@ -26,9 +67,18 @@ Tiene Premium y partidos, tests y marcas de ejemplo.
 | raíz | `index.html`, el único HTML de la aplicación |
 | `js/` | Funciones comunes: rutas, llamadas a la API, validación, gráficas... |
 | `js/paginas/` | Una función por pantalla |
-| `api/` | API en PHP: lee y guarda en la base de datos y contesta en JSON |
-| `config/` | Datos de conexión a la base de datos |
+| `api/` | API en PHP: lee y guarda en la base de datos |
+| `config/` | Datos de conexión y límites de los planes |
 | `css/`, `images/` | Estilos e imágenes |
 | `sql/` | Script de la base de datos (`refyntra_hosting.sql` es la versión para un hosting, sin `CREATE DATABASE`) |
+| `pruebas/` | Pruebas automáticas de la API |
+
+## Próximos pasos
+
+- Recuperar la contraseña por correo y bloquear los intentos de acceso repetidos.
+- Estadísticas de las decisiones acertadas y mejorables por tipo de incidencia.
+- Apuntar partidos sin conexión.
+
+---
 
 Foto de fondo: «Referee showing red card», de BOOM Photography en [Pexels](https://www.pexels.com/photo/referee-showing-red-card-12585892/) (licencia libre).
