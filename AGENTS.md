@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guía para agentes de programación (y para cualquiera que toque el código). El README explica qué es Refyntra y cómo instalarlo; aquí están las reglas para cambiarlo sin romper nada.
+Guía para agentes de programación (y para cualquiera que toque el código). El README explica qué es Refyntra e INSTALAR.md, cómo instalarla; aquí están las reglas para cambiarla sin romper nada.
 
 ## El proyecto en dos líneas
 
@@ -63,7 +63,7 @@ node --test pruebas/api.test.mjs
 
 - Se trabaja en `main`, con commits pequeños que digan qué cambia para quien usa la aplicación. Sube los cambios cuando pasen las pruebas y comprueba que GitHub Actions termina bien.
 - Subir a GitHub **no** publica la web: el hosting se actualiza aparte, y solo cuando lo pida la persona responsable.
-- Al publicar: primero copia de seguridad, después la actualización de la base de datos y al final los archivos. No se suben `README.md`, `AGENTS.md`, `.github/`, `pruebas/`, `capturas/`, `sql/` ni `config/local.ejemplo.php`.
+- Al publicar: primero copia de seguridad, después la actualización de la base de datos y al final los archivos. No se suben `README.md`, `INSTALAR.md`, `AGENTS.md`, `.github/`, `pruebas/`, `capturas/`, `sql/` ni `config/local.ejemplo.php`.
 - Pregunta antes de borrar datos, reescribir el historial de Git o cambiar algo en el hosting.
 
 ## Mantener este archivo
