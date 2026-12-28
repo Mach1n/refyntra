@@ -1,17 +1,17 @@
 /*
  * Pantalla: entrenamientos (#entrenamientos).
- * - Formulario para añadir una sesión.
+ * - Formulario para añadir una sesión o editar una que ya está.
  * - Al guardar: la sesión comparada con todos tus entrenos.
  * - Esta semana frente a tu media semanal.
  * - Consejos para mejorar tus marcas (js/consejos.js).
- * - Lista de entrenamientos con botón de borrar.
+ * - Lista de entrenamientos con botones de editar y borrar.
  */
 var entrenosLista = [];        // todos mis entrenamientos (lo que devuelve la API)
 var entrenosDatosFisico = null; // pruebas, marcas, mínimos y fecha de las pruebas
-var entrenosPremium = false;
+var entrenosEditado = null;     // id del entrenamiento que se está editando (null = nuevo)
 
-function paginaEntrenamientos(usuario) {
-    entrenosPremium = usuario.premium;
+function paginaEntrenamientos() {
+    entrenosEditado = null;
     entrenosDatosFisico = null;
 
     ponerContenido('Entrenamientos', `
@@ -79,7 +79,10 @@ function paginaEntrenamientos(usuario) {
                         <label for="notas">Notas (opcional)</label>
                         <input type="text" id="notas" name="notas" maxlength="255">
                     </div>
-                    <button type="submit" class="btn btn-primario">Guardar entrenamiento</button>
+                    <div class="acciones" style="margin-top:0">
+                        <button type="submit" class="btn btn-primario">Guardar entrenamiento</button>
+                        <button type="button" class="btn btn-secundario" id="boton-cancelar" hidden>Cancelar</button>
+                    </div>
                 </form>
             </section>
         </div>
@@ -92,6 +95,7 @@ function paginaEntrenamientos(usuario) {
     document.getElementById('fecha').value = fechaHoy();
     document.getElementById('fecha').max = fechaHoy();
     document.getElementById('form-entrenamiento').addEventListener('submit', entrenamientosGuardar);
+    document.getElementById('boton-cancelar').addEventListener('click', entrenamientosLimpiar);
 
     // Primero los datos de las pruebas (para los consejos) y después los entrenamientos
     llamarApi('fisico', 'datos', null, function (respuesta) {
@@ -135,8 +139,7 @@ function entrenamientosConsejos() {
         pruebas: entrenosDatosFisico.pruebas,
         marcas: entrenosDatosFisico.marcas,
         minimos: entrenosDatosFisico.minimos,
-        fechaPruebas: entrenosDatosFisico.fecha_pruebas,
-        premium: entrenosPremium
+        fechaPruebas: entrenosDatosFisico.fecha_pruebas
     });
 
     var etiquetas = { importante: 'Prioridad', mejora: 'Mejora', bien: 'Bien' };
@@ -201,8 +204,10 @@ function entrenamientosPintarLista() {
             + '<td class="num" data-label="Km">' + distancia + '</td>'
             + '<td class="num" data-label="Ritmo">' + ritmo + '</td>'
             + '<td class="num" data-label="RPE">' + x.esfuerzo_rpe + '</td>'
-            + '<td><button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + x.id_entrenamiento + '">Borrar'
-            + '<span class="solo-lectores"> entrenamiento del ' + fechaES(x.fecha) + '</span></button></td>'
+            + '<td><div class="acciones"><button type="button" class="btn btn-secundario btn-pequeno" data-editar="' + x.id_entrenamiento + '">Editar'
+            + '<span class="solo-lectores"> entrenamiento del ' + fechaES(x.fecha) + '</span></button>'
+            + '<button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + x.id_entrenamiento + '">Borrar'
+            + '<span class="solo-lectores"> entrenamiento del ' + fechaES(x.fecha) + '</span></button></div></td>'
             + '</tr>';
     }
     caja.innerHTML = '<div class="tabla-wrap"><table class="tabla-tarjetas">'
@@ -215,6 +220,49 @@ function entrenamientosPintarLista() {
             entrenamientosBorrar(this.getAttribute('data-borrar'));
         });
     }
+    var editar = caja.querySelectorAll('[data-editar]');
+    for (var k = 0; k < editar.length; k++) {
+        editar[k].addEventListener('click', function () {
+            entrenamientosEditar(this.getAttribute('data-editar'));
+        });
+    }
+}
+
+// Lleva un entrenamiento al formulario para corregirlo
+function entrenamientosEditar(id) {
+    for (var i = 0; i < entrenosLista.length; i++) {
+        var x = entrenosLista[i];
+        if (String(x.id_entrenamiento) === id) {
+            entrenamientosLimpiar();
+            entrenosEditado = id;
+            document.getElementById('fecha').value = x.fecha;
+            document.getElementById('tipo').value = x.tipo;
+            document.getElementById('duracion_min').value = x.duracion_min;
+            document.getElementById('distancia_km').value = '';
+            if (x.distancia_km !== null) {
+                document.getElementById('distancia_km').value = String(Number(x.distancia_km)).replace('.', ',');
+            }
+            document.getElementById('esfuerzo_rpe').value = x.esfuerzo_rpe;
+            document.getElementById('salida-rpe').textContent = x.esfuerzo_rpe;
+            document.getElementById('notas').value = x.notas || '';
+            document.getElementById('t-nuevo').textContent = 'Editar entrenamiento';
+            document.getElementById('boton-cancelar').hidden = false;
+            document.getElementById('t-nuevo').scrollIntoView({ block: 'center' });
+            document.getElementById('fecha').focus();
+        }
+    }
+}
+
+// Deja el formulario listo para un entrenamiento nuevo
+function entrenamientosLimpiar() {
+    var formulario = document.getElementById('form-entrenamiento');
+    entrenosEditado = null;
+    formulario.reset();
+    formulario.querySelectorAll('input, select').forEach(quitarError);
+    document.getElementById('fecha').value = fechaHoy();
+    document.getElementById('salida-rpe').textContent = '6';
+    document.getElementById('t-nuevo').textContent = 'Nuevo entrenamiento';
+    document.getElementById('boton-cancelar').hidden = true;
 }
 
 function entrenamientosGuardar(evento) {
@@ -225,13 +273,16 @@ function entrenamientosGuardar(evento) {
     }
     var datos = datosDelFormulario(formulario);
     datos.distancia_km = datos.distancia_km.replace(',', '.');   // aceptamos coma decimal
+    var mensaje = 'Entrenamiento guardado.';
+    if (entrenosEditado !== null) {
+        datos.id = entrenosEditado;
+        mensaje = 'Entrenamiento actualizado.';
+    }
 
     llamarApi('fisico', 'guardar_entrenamiento', datos, function (respuesta) {
         if (respuesta.ok) {
-            formulario.reset();
-            document.getElementById('fecha').value = fechaHoy();
-            document.getElementById('salida-rpe').textContent = '6';
-            mostrarAviso('ok', 'Entrenamiento guardado.');
+            entrenamientosLimpiar();
+            mostrarAviso('ok', mensaje);
             entrenamientosCargar(respuesta.id);   // recargamos y comparamos la sesión nueva
         } else {
             mostrarErroresServidor(formulario, respuesta.errores);
@@ -245,6 +296,9 @@ function entrenamientosBorrar(id) {
     }
     llamarApi('fisico', 'borrar_entrenamiento', { id: id }, function () {
         mostrarAviso('ok', 'Entrenamiento borrado.');
+        if (entrenosEditado === id) {
+            entrenamientosLimpiar();
+        }
         document.getElementById('caja-sesion').hidden = true;
         entrenamientosCargar(null);
     });

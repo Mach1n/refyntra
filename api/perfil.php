@@ -75,7 +75,11 @@ if ($accion == 'borrar_cuenta') {
         responderError('Revisa los campos marcados.', 422, ['clave_borrado' => 'La contraseña no es correcta.']);
     }
     // Se borran también sus partidos, tests, marcas y entrenamientos (ON DELETE CASCADE)
+    $db->beginTransaction();
+    // Las marcas van primero: la base de datos no deja borrar una prueba propia que tenga marcas
+    consulta('DELETE FROM marcas_fisicas WHERE id_usuario = ?', [$idUsuario]);
     consulta('DELETE FROM usuarios WHERE id_usuario = ?', [$idUsuario]);
+    $db->commit();
     $_SESSION = [];
     session_destroy();
     responder(['ok' => true]);

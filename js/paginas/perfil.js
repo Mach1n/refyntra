@@ -164,6 +164,14 @@ function perfilBorrarCuenta(evento) {
     }
     llamarApi('perfil', 'borrar_cuenta', { clave: document.getElementById('clave_borrado').value }, function (respuesta) {
         if (respuesta.ok) {
+            // También lo que quedaba de esta cuenta en el dispositivo
+            var usuario = usuarioRecordado();
+            if (usuario !== null) {
+                pendientesDe(usuario.id_usuario).forEach(function (pendiente) {
+                    quitarPendiente(pendiente.datos.clave_envio);
+                });
+            }
+            olvidarUsuario();
             alert('Tu cuenta y todos tus datos se han eliminado.');
             irA('');
         } else {

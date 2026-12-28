@@ -260,7 +260,7 @@ describe('Recuperar la contraseña', () => {
 describe('Permisos', () => {
     test('sin sesión no se puede leer nada privado', async () => {
         const visitante = new Visitante();
-        for (const [archivo, accion] of [['partidos', 'listar'], ['partidos', 'ver&id=1'], ['tests', 'historial'],
+        for (const [archivo, accion] of [['partidos', 'listar'], ['partidos', 'decisiones'], ['partidos', 'ver&id=1'], ['tests', 'historial'],
             ['tests', 'resultado&id=1'], ['fisico', 'datos'], ['fisico', 'entrenamientos'], ['perfil', 'guardar_datos']]) {
             const respuesta = await visitante.leer(archivo, accion);
             assert.equal(respuesta.codigo, 401, `${archivo} ${accion}`);
@@ -339,7 +339,7 @@ describe('Diario de partidos', () => {
         const arbitro = await nuevoArbitro();
         const errores = [['fecha', '2999-01-01'], ['fecha', '2026-02-30'], ['competicion', 'Inventada'], ['equipo_local', '  '],
             ['rol_arbitral', 'portero'], ['amarillas', 100], ['rojas', -1], ['autoevaluacion', 0], ['autoevaluacion', 11],
-            ['notas', 'a'.repeat(2001)]];
+            ['categoria', 'a'.repeat(61)], ['campo', 'a'.repeat(101)], ['notas', 'a'.repeat(2001)]];
         for (const [campo, valor] of errores) {
             const respuesta = await arbitro.enviar('partidos', 'guardar', { ...PARTIDO, [campo]: valor });
             assert.equal(respuesta.codigo, 422, `${campo} = ${String(valor).slice(0, 20)}`);
@@ -363,6 +363,99 @@ describe('Diario de partidos', () => {
         }
         assert.equal((await arbitro.enviar('partidos', 'guardar', PARTIDO)).codigo, 403);
         await crearPartido(arbitro, { id, goles_local: 5 });
+    });
+});
+
+
+describe('Incidencias', () => {
+    const incidencia = (idPartido, idTipo, cambios = {}) => (
+        { id_partido: idPartido, minuto: 23, id_tipo: idTipo, descripcion: '', acierto: '', ...cambios });
+    const ver = (arbitro, id) => arbitro.leer('partidos', `ver&id=${id}`);
+    const cifras = ({ partido }) => [partido.amarillas, partido.rojas, partido.penaltis].map(Number);
+
+    test('se pueden editar, pero no las de otro partido ni las de otra persona', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const [uno, otro] = [await crearPartido(ana), await crearPartido(ana)];
+        const deLuis = await crearPartido(luis);
+        await ana.enviar('partidos', 'guardar_incidencia', incidencia(uno, 1));
+        const { id_incidencia: id } = (await ver(ana, uno)).incidencias[0];
+
+        const cambio = { id, minuto: 60, descripcion: 'Corregida', acierto: '0' };
+        assert.equal((await ana.enviar('partidos', 'guardar_incidencia', incidencia(otro, 2, cambio))).codigo, 404);
+        assert.equal((await luis.enviar('partidos', 'guardar_incidencia', incidencia(deLuis, 2, cambio))).codigo, 404);
+        assert.equal((await ana.enviar('partidos', 'guardar_incidencia', incidencia(uno, 2, cambio))).ok, true);
+
+        const { incidencias } = await ver(ana, uno);
+        assert.equal(incidencias.length, 1);
+        assert.deepEqual([Number(incidencias[0].minuto), incidencias[0].tipo, Number(incidencias[0].acierto)], [60, 'Roja', 0]);
+    });
+
+    test('las tarjetas y los penaltis se cuentan solos si el partido lo pide', async () => {
+        const arbitro = await nuevoArbitro();
+        const id = await crearPartido(arbitro, { contar_incidencias: true, amarillas: 9 });
+        assert.deepEqual(cifras(await ver(arbitro, id)), [0, 0, 0]);
+
+        for (const tipo of [1, 1, 2, 3, 5]) {
+            await arbitro.enviar('partidos', 'guardar_incidencia', incidencia(id, tipo));
+        }
+        let partido = await ver(arbitro, id);
+        assert.deepEqual(cifras(partido), [2, 1, 1]);
+
+        // Al cambiar una amarilla por roja, borrar la otra o editar el partido, la cuenta sigue bien
+        const amarillas = partido.incidencias.filter((i) => i.tipo === 'Amarilla');
+        await arbitro.enviar('partidos', 'guardar_incidencia', incidencia(id, 2, { id: amarillas[0].id_incidencia }));
+        await arbitro.enviar('partidos', 'borrar_incidencia', { id: amarillas[1].id_incidencia });
+        await crearPartido(arbitro, { id, contar_incidencias: true, amarillas: 7 });
+        partido = await ver(arbitro, id);
+        assert.deepEqual(cifras(partido), [0, 2, 1]);
+    });
+
+    test('si no lo pide, se respeta lo que escribe el árbitro', async () => {
+        const arbitro = await nuevoArbitro();
+        const id = await crearPartido(arbitro, { amarillas: 4 });
+        await arbitro.enviar('partidos', 'guardar_incidencia', incidencia(id, 1));
+        assert.deepEqual(cifras(await ver(arbitro, id)), [4, 0, 1]);
+    });
+
+    test('las decisiones para analizar son solo las mías', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const id = await crearPartido(ana);
+        await ana.enviar('partidos', 'guardar_incidencia', incidencia(id, 3, { acierto: '0' }));
+        const { decisiones } = await ana.leer('partidos', 'decisiones');
+        assert.equal(decisiones.length, 1);
+        assert.deepEqual([decisiones[0].tipo, Number(decisiones[0].acierto), decisiones[0].fecha], ['Penalti', 0, PARTIDO.fecha]);
+        assert.deepEqual((await luis.leer('partidos', 'decisiones')).decisiones, []);
+    });
+});
+
+
+describe('Partidos apuntados sin conexión', () => {
+    const clave = 'a1'.repeat(16);
+
+    test('enviar dos veces el mismo partido no lo duplica', async () => {
+        const arbitro = await nuevoArbitro();
+        const id = await crearPartido(arbitro, { clave_envio: clave });
+        assert.equal(await crearPartido(arbitro, { clave_envio: clave }), id);
+        assert.equal((await arbitro.leer('partidos', 'listar')).partidos.length, 1);
+    });
+
+    test('la clave es de cada usuario y las que no valen se ignoran', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const deAna = await crearPartido(ana, { clave_envio: clave });
+        assert.notEqual(await crearPartido(luis, { clave_envio: clave }), deAna);
+        await crearPartido(luis, { clave_envio: 'mala' });
+        await crearPartido(luis, { clave_envio: 'mala' });
+        assert.equal((await luis.leer('partidos', 'listar')).partidos.length, 3);
+    });
+
+    test('con el límite del plan gratuito, repetir el último envío sigue contestando bien', async () => {
+        const arbitro = await nuevoArbitroGratuito();
+        for (let i = 0; i < 19; i++) {
+            await crearPartido(arbitro);
+        }
+        const id = await crearPartido(arbitro, { clave_envio: clave });
+        assert.equal(await crearPartido(arbitro, { clave_envio: clave }), id);
+        assert.equal((await arbitro.enviar('partidos', 'guardar', { ...PARTIDO, clave_envio: 'b2'.repeat(16) })).codigo, 403);
     });
 });
 
@@ -446,6 +539,86 @@ describe('Seguimiento físico', () => {
         const { marcas, minimos } = await arbitro.leer('fisico', 'datos');
         assert.equal(Number(marcas[0].valor), 505);
         assert.equal(Object.keys(minimos).length, 0);
+    });
+
+    test('cada árbitro puede poner sus mínimos y mandan sobre los oficiales', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const guardado = await ana.enviar('fisico', 'guardar_minimos', { minimos: {
+            1: { modo: 'propio', valor: 6.05 }, 2: { modo: 'no' }, 3: { modo: 'oficial' }, 4: { modo: 'propio', valor: 16 } } });
+        assert.equal(guardado.ok, true);
+        const datos = await ana.leer('fisico', 'datos');
+        assert.deepEqual(datos.minimos, { 1: 6.05, 3: 1, 4: 16 });
+        assert.deepEqual(datos.oficiales, { 1: 6.2, 2: 510, 3: 1 });
+        assert.deepEqual(datos.propios, { 1: 6.05, 2: null, 4: 16 });
+        assert.deepEqual((await luis.leer('fisico', 'datos')).minimos, { 1: 6.2, 2: 510, 3: 1 });
+
+        await ana.enviar('fisico', 'guardar_minimos', { minimos: { 1: { modo: 'oficial' }, 2: { modo: 'oficial' }, 4: { modo: 'oficial' } } });
+        assert.deepEqual((await ana.leer('fisico', 'datos')).minimos, { 1: 6.2, 2: 510, 3: 1 });
+    });
+
+    test('los mínimos propios funcionan sin Premium y no enseñan los oficiales', async () => {
+        const arbitro = await nuevoArbitroGratuito();
+        await arbitro.enviar('fisico', 'guardar_minimos', { minimos: { 1: { modo: 'propio', valor: 6.05 } } });
+        const datos = await arbitro.leer('fisico', 'datos');
+        assert.deepEqual(datos.minimos, { 1: 6.05 });
+        assert.equal(Object.keys(datos.oficiales).length, 0);
+    });
+
+    test('un mínimo mal escrito no guarda ninguno', async () => {
+        const arbitro = await nuevoArbitro();
+        const respuesta = await arbitro.enviar('fisico', 'guardar_minimos', { minimos: {
+            1: { modo: 'propio', valor: 6.05 }, 2: { modo: 'propio', valor: 'rápido' }, 4: { modo: 'raro' } } });
+        assert.equal(respuesta.codigo, 422);
+        assert.deepEqual(Object.keys(respuesta.errores), ['valor_2', 'modo_4']);
+        assert.equal(Object.keys((await arbitro.leer('fisico', 'datos')).propios).length, 0);
+    });
+
+    test('se pueden crear pruebas propias, que nadie más ve ni usa', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const prueba = { nombre: 'Agilidad', unidad: 's', valor: 10.2 };
+        const { id } = await ana.enviar('fisico', 'guardar_prueba', prueba);
+        assert.equal((await ana.enviar('fisico', 'guardar_marca', { id_prueba: id, fecha: '2026-09-06', valor: 9.9 })).ok, true);
+        const datos = await ana.leer('fisico', 'datos');
+        assert.equal(datos.minimos[id], 10.2);
+        assert.equal(Number(datos.pruebas.find((p) => Number(p.id_prueba) === id).menor_es_mejor), 1);
+
+        assert.equal((await luis.leer('fisico', 'datos')).pruebas.length, 4);
+        assert.equal((await luis.leer('catalogos', 'todos')).pruebas.length, 4);
+        assert.deepEqual(Object.keys((await luis.enviar('fisico', 'guardar_marca', { id_prueba: id, fecha: '2026-09-06', valor: 9 })).errores), ['id_prueba']);
+        assert.equal((await luis.enviar('fisico', 'guardar_minimos', { minimos: { [id]: { modo: 'no' } } })).codigo, 404);
+        assert.equal((await luis.enviar('fisico', 'borrar_prueba', { id })).codigo, 404);
+        assert.equal((await luis.enviar('fisico', 'guardar_prueba', prueba)).ok, true);   // mismo nombre, otra persona
+
+        assert.equal((await ana.enviar('fisico', 'guardar_prueba', prueba)).codigo, 422);
+        assert.equal((await ana.enviar('fisico', 'guardar_prueba', { nombre: 'SDS', unidad: 'apto' })).codigo, 422);
+        assert.equal((await ana.enviar('fisico', 'borrar_prueba', { id: 1 })).codigo, 404);   // las oficiales no se borran
+        assert.equal((await ana.enviar('fisico', 'borrar_prueba', { id })).ok, true);
+        assert.equal((await ana.leer('fisico', 'datos')).marcas.length, 0);
+    });
+
+    test('se puede borrar una cuenta que tiene pruebas y mínimos propios', async () => {
+        const arbitro = await nuevoArbitro();
+        const { id } = await arbitro.enviar('fisico', 'guardar_prueba', { nombre: 'Agilidad', unidad: 'nivel', valor: 5 });
+        await arbitro.enviar('fisico', 'guardar_marca', { id_prueba: id, fecha: '2026-09-06', valor: 6 });
+        assert.equal((await arbitro.enviar('perfil', 'borrar_cuenta', { clave: CLAVE })).ok, true);
+    });
+
+    test('las marcas y los entrenamientos se pueden editar, pero solo los propios', async () => {
+        const [ana, luis] = [await nuevoArbitro(), await nuevoArbitro()];
+        const marca = { id_prueba: 1, fecha: '2026-09-06', valor: 6.1 };
+        await ana.enviar('fisico', 'guardar_marca', marca);
+        const { id_marca: idMarca } = (await ana.leer('fisico', 'datos')).marcas[0];
+        const { id } = await ana.enviar('fisico', 'guardar_entrenamiento', ENTRENAMIENTO);
+
+        assert.equal((await luis.enviar('fisico', 'guardar_marca', { ...marca, id: idMarca, valor: 5 })).codigo, 404);
+        assert.equal((await luis.enviar('fisico', 'guardar_entrenamiento', { ...ENTRENAMIENTO, id, duracion_min: 1 })).codigo, 404);
+        assert.equal((await ana.enviar('fisico', 'guardar_marca', { ...marca, id: idMarca, valor: 5.95 })).ok, true);
+        assert.equal((await ana.enviar('fisico', 'guardar_entrenamiento', { ...ENTRENAMIENTO, id, duracion_min: 55 })).id, id);
+
+        const { marcas } = await ana.leer('fisico', 'datos');
+        const { entrenamientos } = await ana.leer('fisico', 'entrenamientos');
+        assert.deepEqual(marcas.map((m) => Number(m.valor)), [5.95]);
+        assert.deepEqual(entrenamientos.map((e) => Number(e.duracion_min)), [55]);
     });
 
     test('rechaza marcas y entrenamientos imposibles', async () => {

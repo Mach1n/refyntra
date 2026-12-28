@@ -7,21 +7,21 @@
  *
  * Si cambias algún archivo, sube el número de VERSION para que se renueve la copia.
  */
-var VERSION = 'refyntra-v9';
+var VERSION = 'refyntra-v10';
 
 var ARCHIVOS = [
     './',
     'index.html',
     'manifest.webmanifest',
     'css/estilos.css',
-    'js/api.js', 'js/comun.js', 'js/plantillas.js', 'js/validacion.js', 'js/marcas.js',
-    'js/consejos.js', 'js/graficas.js', 'js/instalar.js', 'js/fondo.js', 'js/rutas.js',
+    'js/api.js', 'js/sinconexion.js', 'js/comun.js', 'js/plantillas.js', 'js/validacion.js', 'js/marcas.js',
+    'js/consejos.js', 'js/decisiones.js', 'js/graficas.js', 'js/instalar.js', 'js/fondo.js', 'js/rutas.js',
     'js/paginas/portada.js', 'js/paginas/login.js', 'js/paginas/registro.js',
     'js/paginas/recuperar.js', 'js/paginas/nueva_clave.js', 'js/paginas/privacidad.js',
     'js/paginas/panel.js', 'js/paginas/partidos.js', 'js/paginas/partido.js', 'js/paginas/partido_form.js',
-    'js/paginas/estadisticas.js', 'js/paginas/test.js', 'js/paginas/test_resultado.js',
+    'js/paginas/estadisticas.js', 'js/paginas/informe.js', 'js/paginas/test.js', 'js/paginas/test_resultado.js',
     'js/paginas/test_historial.js', 'js/paginas/fisico.js', 'js/paginas/marca_form.js',
-    'js/paginas/entrenamientos.js', 'js/paginas/comparativa.js', 'js/paginas/perfil.js',
+    'js/paginas/entrenamientos.js', 'js/paginas/comparativa.js', 'js/paginas/minimos.js', 'js/paginas/perfil.js',
     'images/favicon.svg', 'images/logo.svg',
     'images/fondo-arbitro.jpg', 'images/icono-192.png', 'images/icono-512.png'
 ];
@@ -53,6 +53,20 @@ self.addEventListener('activate', function (evento) {
     self.clients.claim();
 });
 
+// Con poca cobertura una petición puede tardar mucho: a los 4 segundos usamos la copia, si la hay
+var ESPERA = 4000;
+
+// Copia guardada de una petición (o undefined).
+// ignoreSearch: "js/api.js?v=8" también vale con la copia de "js/api.js"
+function buscarCopia(peticion) {
+    return caches.match(peticion, { ignoreSearch: true }).then(function (guardada) {
+        if (!guardada && peticion.mode === 'navigate') {
+            return caches.match('index.html');
+        }
+        return guardada;
+    });
+}
+
 // Cada petición: primero se intenta en Internet y, si no hay conexión, se usa la copia
 self.addEventListener('fetch', function (evento) {
     var peticion = evento.request;
@@ -62,21 +76,33 @@ self.addEventListener('fetch', function (evento) {
         return;
     }
 
-    evento.respondWith(
-        fetch(peticion).then(function (respuesta) {
-            // Guardamos la versión nueva de los archivos de la propia web
-            if (respuesta.ok && peticion.url.indexOf(self.location.origin) === 0) {
-                var copia = respuesta.clone();
-                caches.open(VERSION).then(function (cache) {
-                    cache.put(peticion, copia);
-                });
-            }
-            return respuesta;
-        }).catch(function () {
-            // ignoreSearch: "js/api.js?v=8" también vale con la copia de "js/api.js"
-            return caches.match(peticion, { ignoreSearch: true }).then(function (guardada) {
-                return guardada || caches.match('index.html');
+    var deInternet = fetch(peticion).then(function (respuesta) {
+        // Guardamos la versión nueva de los archivos de la propia web
+        if (respuesta.ok && peticion.url.indexOf(self.location.origin) === 0) {
+            var copia = respuesta.clone();
+            caches.open(VERSION).then(function (cache) {
+                cache.put(peticion, copia);
             });
-        })
-    );
+        }
+        return respuesta;
+    });
+
+    evento.respondWith(new Promise(function (resolver, fallar) {
+        deInternet.then(resolver, function (error) {
+            buscarCopia(peticion).then(function (guardada) {
+                if (guardada) {
+                    resolver(guardada);
+                } else {
+                    fallar(error);
+                }
+            });
+        });
+        setTimeout(function () {
+            buscarCopia(peticion).then(function (guardada) {
+                if (guardada) {
+                    resolver(guardada);   // si Internet ya había contestado, esto no hace nada
+                }
+            });
+        }, ESPERA);
+    }));
 });

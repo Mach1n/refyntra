@@ -4,10 +4,13 @@
  */
 function paginaEstadisticas() {
     ponerContenido('Estadísticas', `
-        <div class="cabecera-pagina"><div>
-            <h1>Estadísticas</h1>
-            <p>Temporada ${temporadaActual()} (desde el 1 de julio).</p>
-        </div></div>
+        <div class="cabecera-pagina">
+            <div>
+                <h1>Estadísticas</h1>
+                <p>Temporada ${temporadaActual()} (desde el 1 de julio).</p>
+            </div>
+            <a class="btn btn-secundario" href="#informe">Informe en PDF</a>
+        </div>
 
         <div class="cifras">
             <div class="cifra"><span class="etiqueta">Partidos</span><span class="valor" id="cifra-partidos">–</span></div>
@@ -15,6 +18,11 @@ function paginaEstadisticas() {
             <div class="cifra"><span class="etiqueta">Tarjetas por partido</span><span class="valor" id="cifra-tarjetas">–</span></div>
             <div class="cifra"><span class="etiqueta">Penaltis señalados</span><span class="valor" id="cifra-penaltis">–</span></div>
         </div>
+
+        <section class="tarjeta decisiones" aria-labelledby="t-decisiones">
+            <h2 id="t-decisiones">Análisis de tus decisiones</h2>
+            <div id="caja-decisiones"><p class="apagado">Cargando…</p></div>
+        </section>
 
         <div class="rejilla dos">
             <section class="tarjeta" aria-labelledby="t-evo">
@@ -43,12 +51,55 @@ function paginaEstadisticas() {
         estadisticasGraficaPartidos(respuesta.partidos);
         estadisticasCompeticiones(respuesta.partidos);
     });
+    llamarApi('partidos', 'decisiones', null, function (respuesta) {
+        estadisticasDecisiones(respuesta.decisiones);
+    });
     llamarApi('tests', 'historial', null, function (respuesta) {
         estadisticasGraficaTests(respuesta.tests);
     });
     llamarApi('tests', 'reglas', null, function (respuesta) {
         estadisticasReglas(respuesta.reglas);
     });
+}
+
+// Decisiones acertadas y mejorables de esta temporada (las cuentas están en js/decisiones.js)
+function estadisticasDecisiones(decisiones) {
+    var caja = document.getElementById('caja-decisiones');
+    var desde = inicioTemporada();
+    var analisis = analizarDecisiones(decisiones.filter(function (d) {
+        return d.fecha >= desde;
+    }));
+
+    var sinValorar = '';
+    if (analisis.sinValorar > 0) {
+        sinValorar = '<p class="apagado pequeno">Tienes ' + contar(analisis.sinValorar, 'incidencia sin valorar', 'incidencias sin valorar')
+            + '. Edítalas en su partido y marca si acertaste: el análisis será más fiable.</p>';
+    }
+    if (analisis.valoradas === 0) {
+        caja.innerHTML = '<p class="apagado">Al apuntar una incidencia en un partido, marca si tu decisión fue acertada o mejorable. '
+            + 'Aquí verás en qué tipo de jugadas y en qué momento del partido fallas más.</p>' + sinValorar;
+        return;
+    }
+
+    var html = '<p>' + htmlConclusion(analisis) + '</p>'
+        + '<div class="decisiones-columnas">'
+        + '<div><h3>Por tipo de jugada</h3>' + htmlBarrasAcierto(analisis.tipos) + '</div>'
+        + '<div><h3>Por momento del partido</h3>' + htmlBarrasAcierto(analisis.momentos) + '</div>'
+        + '</div>';
+
+    // Las últimas mejorables, para volver a pensarlas
+    if (analisis.mejorables.length > 0) {
+        html += '<h3>Para repasar</h3><ul class="lista-incidencias">';
+        for (var i = 0; i < Math.min(5, analisis.mejorables.length); i++) {
+            var d = analisis.mejorables[i];
+            html += '<li><div><span class="minuto">' + d.minuto + '\'</span><span class="etiqueta-tipo">' + escaparHtml(d.tipo) + '</span> '
+                + '<a href="#partido?id=' + d.id_partido + '">' + escaparHtml(d.equipo_local) + ' - ' + escaparHtml(d.equipo_visitante) + '</a>'
+                + '<div class="apagado">' + escaparHtml(d.descripcion || 'Sin descripción') + '</div></div>'
+                + '<span class="apagado">' + fechaES(d.fecha) + '</span></li>';
+        }
+        html += '</ul>';
+    }
+    caja.innerHTML = html + sinValorar;
 }
 
 // Porcentaje de aciertos en cada regla, de la peor a la mejor

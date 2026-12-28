@@ -328,6 +328,40 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .etiqueta-tipo { display: inline-block; padding: 0 .5rem; border-radius: 6px; background: var(--suave-lavanda); color: var(--lavanda-osc); font-size: .85rem; font-weight: 700; }
 .minuto { margin-right: .4rem; font-family: var(--fuente-titulos); font-size: 1.2rem; font-weight: 700; color: var(--coral-osc); }
 
+/* Análisis de las decisiones */
+.decisiones { margin-bottom: 1rem; }
+.decisiones h3 { margin-top: 1rem; }
+.decisiones-columnas { display: grid; gap: 0 2.5rem; }
+
+/* Mis pruebas y mínimos */
+.prueba-exigida { padding-bottom: 1.1rem; margin-bottom: 1.1rem; border-bottom: 1px solid var(--linea); }
+.prueba-exigida:last-child { border-bottom: 0; margin-bottom: 0; }
+.prueba-exigida .fila { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .4rem; }
+.prueba-exigida h3 { margin: 0; }
+
+/* Partidos apuntados sin conexión */
+.pendientes { margin-bottom: 1rem; border-color: var(--coral-osc); }
+.lista-incidencias .acciones { margin: 0; gap: .4rem; flex-wrap: nowrap; align-items: flex-start; }
+
+/* Informe de la temporada */
+.informe { padding: 1.5rem 1.25rem; }
+.informe section { margin-top: 1.75rem; }
+.informe h3 { padding-bottom: .3rem; border-bottom: 2px solid var(--coral); text-transform: uppercase; }
+.informe h4 { margin: .5rem 0 0; }
+.informe-cabecera { display: flex; justify-content: space-between; gap: 1rem; }
+.informe-cabecera h2 { margin: 0; font-size: 2rem; }
+.informe-cabecera p { margin: 0; color: var(--apagado); }
+.informe-marca { font-family: var(--fuente-titulos); font-size: 1.3rem; font-weight: 700; text-align: right; text-transform: uppercase; }
+.informe-marca span { font-size: 1rem; font-weight: 600; }
+.informe-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin: 1.25rem 0 0; }
+.informe-cifras div { padding: .5rem .75rem; border: 1px solid var(--linea); border-radius: var(--radio-peq); }
+.informe-cifras dt { font-size: .85rem; color: var(--apagado); }
+.informe-cifras dd { margin: 0; font-family: var(--fuente-titulos); font-size: 1.8rem; font-weight: 700; line-height: 1.1; color: var(--titulo); }
+.informe-grafica { display: block; width: 100%; }
+.informe-grafica .guia { stroke: var(--borde); fill: none; }
+.informe-grafica polyline { fill: none; stroke: var(--coral-osc); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.informe-columnas { display: grid; gap: 0 2rem; }
+
 /* Filtros plegables */
 .filtros { margin-bottom: 1rem; }
 .filtros > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--lavanda-osc); }
@@ -532,6 +566,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
     .cifra:last-child:nth-child(odd) { grid-column: auto; }
     .fila-campos { grid-template-columns: 1fr 1fr; }
     .fila-campos.tres { grid-template-columns: 1fr 1fr 1fr; }
+    .decisiones-columnas, .informe-columnas { grid-template-columns: 1fr 1fr; }
+    .informe { padding: 2rem; }
+    .informe-cifras { grid-template-columns: repeat(4, 1fr); }
     .acceso-tarjeta { padding: 2rem; }
     .titulo-seccion { font-size: 3.8rem; }
     .funciones { grid-template-columns: repeat(5, 1fr); }
@@ -608,4 +645,30 @@ fieldset { border: 0; padding: 0; margin: 0; }
 /* Si el usuario prefiere menos movimiento */
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Papel y PDF (el informe de la temporada) ---------- */
+@media print {
+    @page { margin: 14mm; }
+    /* Siempre con los colores claros, aunque la aplicación esté en modo oscuro */
+    :root, :root[data-tema="oscuro"] {
+        color-scheme: light;
+        --fondo: #fff; --superficie: #fff; --tinta: #1a1f2e; --apagado: #5b6070; --titulo: #010818;
+        --borde: #d9d9cc; --linea: rgba(1, 8, 24, .16); --campo: #6B7185; --gris-barra: #e4e4d8;
+        --lavanda-osc: #5555b5; --coral-osc: #C23020; --brillo: none;
+    }
+    * { animation: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    body { font-size: 10.5pt; }
+    .lateral, .boton-instalar, .no-imprimir, .saltar, #aviso-pagina { display: none !important; }
+    .zona, .contenido, .informe { max-width: none; padding: 0; margin: 0; border: 0; }
+    .tabla-wrap { overflow: visible; }
+    .decisiones-columnas, .informe-columnas { grid-template-columns: 1fr 1fr; }
+    .informe-cifras { grid-template-columns: repeat(4, 1fr); }
+    .informe section { margin-top: 1.25rem; }
+    .informe section:not(.informe-partidos), .informe tr { break-inside: avoid; }
+    .informe h3 { break-after: avoid; }
+    .informe thead { display: table-header-group; }
+    table { font-size: 9pt; }
+    th { font-size: 9.5pt; }
+    th, td { padding: .25rem .3rem; }
 }

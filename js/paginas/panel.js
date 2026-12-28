@@ -62,13 +62,9 @@ function paginaPanel(usuario) {
         document.getElementById('cifra-tests').textContent = texto;
     });
 
-    if (usuario.premium) {
-        llamarApi('fisico', 'datos', null, panelFisico);
-    } else {
-        document.getElementById('caja-fisico').innerHTML =
-            '<p class="apagado">La comparación con los mínimos de tu categoría es del plan Premium.</p>'
-            + '<a class="btn btn-secundario" href="#fisico">Ver mis marcas</a>';
-    }
+    llamarApi('fisico', 'datos', null, function (respuesta) {
+        panelFisico(respuesta, usuario.premium);
+    });
 }
 
 // Cifras de arriba: solo cuentan los partidos de esta temporada
@@ -145,14 +141,14 @@ function panelUltimos(partidos) {
         + '<tbody>' + filas + '</tbody></table></div>';
 }
 
-// Marcas físicas comparadas con el mínimo de tu categoría (solo Premium)
-function panelFisico(respuesta) {
+// Marcas físicas comparadas con los mínimos que te exigen
+function panelFisico(respuesta, premium) {
     var html = '';
     for (var i = 0; i < respuesta.pruebas.length; i++) {
         html += htmlPruebaMinimo(respuesta.pruebas[i], respuesta.marcas, respuesta.minimos, false);
     }
     if (html === '') {
-        html = '<p class="apagado">No hay mínimos definidos para tu categoría.</p>';
+        html = '<p class="apagado">' + textoSinMinimos(premium) + '</p>';
     } else {
         html += '<a class="enlace-tarjeta" href="#comparativa">Ver la comparativa completa</a>';
     }

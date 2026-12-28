@@ -1,22 +1,18 @@
 /*
  * Pantalla: seguimiento físico (#fisico y #fisico?prueba=2).
  * - Preparación para las pruebas: fecha, cuenta atrás y qué te falta en cada prueba.
- * - Gráfica con la evolución de la prueba elegida (con la línea del mínimo si eres Premium).
- * - Lista de todas mis marcas, con botón de borrar.
+ * - Gráfica con la evolución de la prueba elegida (con la línea del mínimo, si lo hay).
+ * - Lista de todas mis marcas, con botones de editar y borrar.
  */
 var fisicoPruebas = [];
 var fisicoMarcas = [];
-var fisicoMinimos = {};       // id_prueba -> mínimo (vacío si no eres Premium)
+var fisicoMinimos = {};       // id_prueba -> mínimo (el oficial o el que haya puesto el usuario)
 var fisicoFechaPruebas = null;
 var fisicoPremium = false;
 var fisicoGrafica = null;     // la gráfica dibujada, para borrarla antes de dibujar otra
 
 function paginaFisico(usuario) {
     fisicoPremium = usuario.premium;
-    var textoComparar = 'Comparar con mínimos';
-    if (!usuario.premium) {
-        textoComparar = 'Comparar con mínimos (Premium)';
-    }
 
     ponerContenido('Seguimiento físico', `
         <div class="cabecera-pagina">
@@ -24,7 +20,8 @@ function paginaFisico(usuario) {
             <div class="acciones" style="margin-top:0">
                 <a class="btn btn-primario" href="#marca_form">+ Registrar marca</a>
                 <a class="btn btn-secundario" href="#entrenamientos">Entrenamientos</a>
-                <a class="btn btn-secundario" href="#comparativa">${textoComparar}</a>
+                <a class="btn btn-secundario" href="#comparativa">Comparar con mínimos</a>
+                <a class="btn btn-secundario" href="#minimos">Mis pruebas y mínimos</a>
             </div>
         </div>
 
@@ -183,9 +180,9 @@ function fisicoPreparacion() {
         + '</form>';
     html += '</div>';
 
-    // Qué te falta en cada prueba de tu categoría
-    if (!fisicoPremium) {
-        html += '<p class="apagado" style="margin:1rem 0 0">Con Premium verás aquí qué te falta para cada mínimo de tu categoría.</p>';
+    // Qué te falta en cada prueba que te exigen
+    if (!hayMinimos(fisicoMinimos)) {
+        html += '<p class="apagado" style="margin:1rem 0 0">' + textoSinMinimos(fisicoPremium) + '</p>';
     } else {
         var lista = '';
         var total = 0;
@@ -194,7 +191,7 @@ function fisicoPreparacion() {
             var prueba = fisicoPruebas[i];
             var minimo = fisicoMinimos[prueba.id_prueba];
             if (minimo === undefined) {
-                continue;   // esta prueba no se exige en tu categoría
+                continue;   // esta prueba no te la exigen
             }
             total++;
             var marca = ultimaMarca(fisicoMarcas, prueba.id_prueba);
@@ -215,12 +212,8 @@ function fisicoPreparacion() {
             }
             lista += '<li class="' + clase + '"><strong>' + escaparHtml(prueba.nombre) + '</strong><span>' + texto + '</span></li>';
         }
-        if (total === 0) {
-            html += '<p class="apagado" style="margin:1rem 0 0">No hay mínimos definidos para tu categoría.</p>';
-        } else {
-            html += '<p style="margin:1rem 0 0"><strong>Cumples ' + cumplidas + ' de ' + total + ' mínimos.</strong></p>'
-                + '<ul class="lista-falta">' + lista + '</ul>';
-        }
+        html += '<p style="margin:1rem 0 0"><strong>Cumples ' + cumplidas + ' de ' + contar(total, 'mínimo', 'mínimos') + '.</strong></p>'
+            + '<ul class="lista-falta">' + lista + '</ul>';
     }
 
     document.getElementById('caja-preparacion').innerHTML = html;
@@ -262,8 +255,10 @@ function fisicoListaMarcas() {
             + '<td data-label="Fecha">' + fechaES(m.fecha) + '</td>'
             + '<td class="titulo">' + escaparHtml(m.prueba) + '</td>'
             + '<td class="num" data-label="Marca">' + escaparHtml(formatearMarca(m.valor, m.unidad)) + '</td>'
-            + '<td><button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + m.id_marca + '">Borrar'
-            + '<span class="solo-lectores"> marca de ' + escaparHtml(m.prueba) + ' del ' + fechaES(m.fecha) + '</span></button></td>'
+            + '<td><div class="acciones"><a class="btn btn-secundario btn-pequeno" href="#marca_form?id=' + m.id_marca + '">Editar'
+            + '<span class="solo-lectores"> marca de ' + escaparHtml(m.prueba) + ' del ' + fechaES(m.fecha) + '</span></a>'
+            + '<button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + m.id_marca + '">Borrar'
+            + '<span class="solo-lectores"> marca de ' + escaparHtml(m.prueba) + ' del ' + fechaES(m.fecha) + '</span></button></div></td>'
             + '</tr>';
     }
     caja.innerHTML = '<div class="tabla-wrap"><table class="tabla-tarjetas">'

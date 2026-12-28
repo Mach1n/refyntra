@@ -72,6 +72,14 @@ function numeroES(numero, decimales) {
     return Number(numero).toFixed(decimales).replace('.', ',');
 }
 
+// contar(1, 'partido', 'partidos') -> "1 partido" · contar(3, ...) -> "3 partidos"
+function contar(cuantos, singular, plural) {
+    if (cuantos === 1) {
+        return '1 ' + singular;
+    }
+    return cuantos + ' ' + plural;
+}
+
 // Fecha de hoy en formato "2026-10-05" (para los campos de fecha)
 function fechaHoy() {
     var hoy = new Date();
@@ -92,14 +100,17 @@ function diasHasta(fecha) {
     return Math.round((objetivo - hoy) / milisegundosPorDia);
 }
 
-// Temporada actual, por ejemplo "2026/27". Empieza el 1 de julio.
-function temporadaActual() {
-    var hoy = new Date();
-    var anio = hoy.getFullYear();
-    if (hoy.getMonth() < 6) {    // getMonth(): enero = 0 ... julio = 6
+// Temporada de una fecha, por ejemplo "2026-10-05" -> "2026/27". Empieza el 1 de julio.
+function temporadaDe(fecha) {
+    var anio = Number(fecha.substring(0, 4));
+    if (Number(fecha.substring(5, 7)) < 7) {
         anio = anio - 1;
     }
     return anio + '/' + String(anio + 1).substring(2);
+}
+
+function temporadaActual() {
+    return temporadaDe(fechaHoy());
 }
 
 // Primer día de la temporada actual: "2026-07-01"
@@ -229,7 +240,13 @@ function pintarMenu(activo, usuario) {
 }
 
 function cerrarSesion() {
+    var usuario = usuarioRecordado();
+    if (usuario !== null && pendientesDe(usuario.id_usuario).length > 0
+        && !confirm('Tienes partidos sin enviar. Se quedan en este dispositivo y se enviarán cuando vuelvas a entrar. ¿Cerrar sesión?')) {
+        return;
+    }
     llamarApi('sesion', 'logout', {}, function () {
+        olvidarUsuario();
         irA('');   // a la portada
     });
 }

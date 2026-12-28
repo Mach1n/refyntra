@@ -11,7 +11,7 @@
 -- ============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS intentos, recuperaciones, entrenamientos, marcas_fisicas, minimos_federativos, pruebas_fisicas,
+DROP TABLE IF EXISTS intentos, recuperaciones, minimos_usuario, entrenamientos, marcas_fisicas, minimos_federativos, pruebas_fisicas,
   respuestas_test, tests_realizados, opciones, preguntas, temas_reglamento,
   incidencias, tipos_incidencia, partidos, suscripciones, usuarios, categorias, colegios;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -79,17 +79,22 @@ CREATE TABLE partidos (
   id_usuario        INT UNSIGNED NOT NULL,
   fecha             DATE NOT NULL,
   competicion       VARCHAR(40) NOT NULL,
+  categoria         VARCHAR(60) NULL,          -- de la que es el partido (Juvenil, 2ª Regional...)
   equipo_local      VARCHAR(80) NOT NULL,
   equipo_visitante  VARCHAR(80) NOT NULL,
+  campo             VARCHAR(100) NULL,
   rol_arbitral      VARCHAR(20) NOT NULL,
   goles_local       TINYINT UNSIGNED NOT NULL DEFAULT 0,
   goles_visitante   TINYINT UNSIGNED NOT NULL DEFAULT 0,
   amarillas         TINYINT UNSIGNED NOT NULL DEFAULT 0,
   rojas             TINYINT UNSIGNED NOT NULL DEFAULT 0,
   penaltis          TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  contar_incidencias TINYINT(1) NOT NULL DEFAULT 0, -- 1 = tarjetas y penaltis salen de las incidencias
   autoevaluacion    TINYINT UNSIGNED NOT NULL,
   notas             TEXT NULL,
+  clave_envio       CHAR(32) NULL,             -- evita duplicar un partido apuntado sin conexión
   PRIMARY KEY (id_partido),
+  UNIQUE partidos_envio (id_usuario, clave_envio),
   CHECK (autoevaluacion BETWEEN 1 AND 10),
   CHECK (rol_arbitral IN ('principal','asistente1','asistente2','cuarto')),
   FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE
@@ -181,8 +186,10 @@ CREATE TABLE pruebas_fisicas (
   unidad         VARCHAR(10) NOT NULL,
   menor_es_mejor TINYINT(1) NOT NULL DEFAULT 0,
   descripcion    VARCHAR(255) NULL,
+  id_usuario     INT UNSIGNED NULL,           -- NULL = prueba oficial; si no, la ha creado ese usuario
   PRIMARY KEY (id_prueba),
-  UNIQUE (nombre),
+  UNIQUE pruebas_nombre (id_usuario, nombre),
+  CONSTRAINT pruebas_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE,
   -- s: segundos con decimales · mm:ss: se guarda en segundos · nivel: Yo-Yo · apto: 1 apto / 0 no apto
   CHECK (unidad IN ('s','mm:ss','nivel','apto'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -199,6 +206,16 @@ CREATE TABLE minimos_federativos (
   CHECK (sexo IN ('H','M')),
   FOREIGN KEY (id_prueba)    REFERENCES pruebas_fisicas (id_prueba),
   FOREIGN KEY (id_categoria) REFERENCES categorias (id_categoria)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Mínimos que pone cada usuario: mandan sobre los oficiales
+CREATE TABLE minimos_usuario (
+  id_usuario   INT UNSIGNED NOT NULL,
+  id_prueba    INT UNSIGNED NOT NULL,
+  valor_minimo DECIMAL(8,2) NULL,           -- NULL = esta prueba no se la exigen
+  PRIMARY KEY (id_usuario, id_prueba),
+  FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE,
+  FOREIGN KEY (id_prueba)  REFERENCES pruebas_fisicas (id_prueba) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE marcas_fisicas (
@@ -2045,7 +2062,16 @@ INSERT INTO incidencias (id_incidencia, id_partido, id_tipo, minuto, descripcion
   (2, 1, 3, 58, 'Mano en el área; penalti señalado', 1),
   (3, 3, 2, 78, 'Entrada con la plancha', 1),
   (4, 3, 3, 65, 'Penalti dudoso', NULL),
-  (5, 4, 5, 41, 'Fuera de juego en jugada de gol', 1);
+  (5, 4, 5, 41, 'Fuera de juego en jugada de gol', 1),
+  (6, 1, 1, 71, 'Protestas; tarde en enseñarla', 0),
+  (7, 2, 1, 35, 'Entrada temeraria', 1),
+  (8, 2, 1, 73, 'Pérdida de tiempo; debí avisar antes', 0),
+  (9, 2, 5, 64, 'Dejé seguir y había posición adelantada', 0),
+  (10, 3, 1, 12, 'Agarrón que corta un ataque', 1),
+  (11, 3, 3, 88, 'Contacto leve; lejos de la jugada', 0),
+  (12, 4, 5, 77, 'Bandera a tiempo', 1),
+  (13, 5, 1, 29, 'Juego peligroso', 1),
+  (14, 5, 1, 90, 'Simulación bien vista', 1);
 
 INSERT INTO tests_realizados (id_test, id_usuario, fecha, num_preguntas, aciertos, nota, duracion_seg) VALUES
   (1, 1, '2026-09-08 19:30:00', 10, 6, 6.0, 420),

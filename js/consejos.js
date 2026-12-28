@@ -180,7 +180,7 @@ function compararSesion(sesion, entrenos) {
 
     // La semana
     var resumen = resumenEntrenos(entrenos);
-    frases.push('Llevas ' + resumen.semanaSesiones + ' sesión(es) en los últimos 7 días; tu media es de '
+    frases.push('Llevas ' + contar(resumen.semanaSesiones, 'sesión', 'sesiones') + ' en los últimos 7 días; tu media es de '
         + numeroES(resumen.mediaSesiones, 1) + ' por semana.');
     return frases;
 }
@@ -188,7 +188,7 @@ function compararSesion(sesion, entrenos) {
 
 // ---------- 3. Consejos ----------
 
-// datos = { entrenos, pruebas, marcas, minimos, fechaPruebas, premium }
+// datos = { entrenos, pruebas, marcas, minimos, fechaPruebas }
 function generarConsejos(datos) {
     var consejos = [];
     var entrenos = datos.entrenos;
@@ -206,7 +206,7 @@ function generarConsejos(datos) {
     var porSemana = ultimas2Semanas.length / 2;
     if (porSemana < 2) {
         consejos.push({ nivel: 'importante', titulo: 'Entrenas poco',
-            texto: 'En las últimas 2 semanas has hecho ' + ultimas2Semanas.length + ' sesión(es). Para mejorar tus marcas necesitas al menos 3 sesiones por semana.' });
+            texto: 'En las últimas 2 semanas has hecho ' + contar(ultimas2Semanas.length, 'sesión', 'sesiones') + '. Para mejorar tus marcas necesitas al menos 3 sesiones por semana.' });
     } else if (porSemana >= 3) {
         consejos.push({ nivel: 'bien', titulo: 'Buena constancia',
             texto: 'Llevas una media de ' + numeroES(porSemana, 1) + ' sesiones por semana en las últimas 2 semanas. ¡Sigue así!' });
@@ -242,10 +242,10 @@ function generarConsejos(datos) {
             texto: 'No has hecho fuerza en 2 semanas. Una sesión semanal (sentadillas, zancadas, gemelos, core) mejora tu velocidad y previene lesiones.' });
     }
 
-    // --- Cada prueba de tu categoría ---
-    if (!datos.premium) {
+    // --- Cada prueba que te exigen ---
+    if (!hayMinimos(datos.minimos)) {
         consejos.push({ nivel: 'mejora', titulo: 'Consejos según tus mínimos',
-            texto: 'Con Premium, la app compara tus marcas con los mínimos de tu categoría y te da un plan para cada prueba.' });
+            texto: 'Pon en «Mis pruebas y mínimos» lo que te exigen y tendrás un plan para cada prueba. Con Premium ya vienen puestos los oficiales de tu categoría.' });
     } else {
         for (var p = 0; p < datos.pruebas.length; p++) {
             var consejo = consejoDePrueba(datos.pruebas[p], datos.marcas, datos.minimos, ultimas2Semanas);
@@ -263,7 +263,7 @@ function generarConsejos(datos) {
         var dias = diasHasta(datos.fechaPruebas);
         if (dias >= 0 && dias <= 7) {
             consejos.push({ nivel: 'importante', titulo: 'Semana de las pruebas: descarga',
-                texto: 'Faltan ' + dias + ' día(s). Reduce el volumen a la mitad, mantén algún sprint corto para estar activo y descansa los 2 días antes. Ahora no vas a ganar forma, pero sí puedes llegar cansado.' });
+                texto: 'Días que faltan: ' + dias + '. Reduce el volumen a la mitad, mantén algún sprint corto para estar activo y descansa los 2 días antes. Ahora no vas a ganar forma, pero sí puedes llegar cansado.' });
         } else if (dias > 7 && dias <= 28) {
             consejos.push({ nivel: 'mejora', titulo: 'Faltan ' + dias + ' días: entrenamiento específico',
                 texto: 'Es el momento de practicar las pruebas tal y como serán. Prioriza las que todavía no cumples y haz una simulación completa una semana antes.' });
@@ -286,7 +286,7 @@ function generarConsejos(datos) {
     return ordenados;
 }
 
-// Consejo para una prueba concreta (o null si no se exige en tu categoría)
+// Consejo para una prueba concreta (o null si no te la exigen)
 function consejoDePrueba(prueba, marcas, minimos, ultimas2Semanas) {
     var minimo = minimos[prueba.id_prueba];
     if (minimo === undefined) {
@@ -341,7 +341,10 @@ function consejoDePrueba(prueba, marcas, minimos, ultimas2Semanas) {
 
     // Si no la cumple: plan concreto según la prueba
     var plan = '';
-    if (prueba.unidad === 's') {
+    if (prueba.id_usuario !== null) {
+        // Una prueba creada por el usuario: no sabemos en qué consiste, así que el plan es general
+        plan = 'Practica la prueba tal y como te la van a hacer una vez por semana, descansando bien entre intentos, y apunta cada marca para ver si avanzas.';
+    } else if (prueba.unidad === 's') {
         plan = 'Haz 1 o 2 sesiones de series cortas a la semana: 6 a 8 sprints de 40 m saliendo parado, recuperando 2 minutos entre cada uno. Añade fuerza de piernas (sentadilla y zancadas).';
     } else if (prueba.unidad === 'mm:ss') {
         // Ritmos sacados del propio mínimo: 2000 m = 2 km y 5 vueltas de 400 m

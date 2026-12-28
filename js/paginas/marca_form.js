@@ -1,16 +1,22 @@
 /*
- * Pantalla: nueva marca física (#marca_form).
+ * Pantalla: nueva marca física (#marca_form) o editar una (#marca_form?id=5).
  * - Al elegir la prueba, cambia la ayuda del campo "Marca" (cómo hay que escribirla).
- * - Si eres Premium, enseña tu mínimo y, mientras escribes, te dice si lo cumples.
+ * - Enseña tu mínimo, si lo hay, y, mientras escribes, te dice si lo cumples.
  * - Al guardar, convierte lo escrito en número (9:30 -> 570) y lo manda a la API.
  */
 var marcaPruebas = [];
-var marcaMinimos = {};      // id_prueba -> mínimo (vacío si no eres Premium)
+var marcaMinimos = {};      // id_prueba -> mínimo
 var marcaPremium = false;
 
 function paginaMarcaForm(usuario) {
-    ponerContenido('Nueva marca', `
-        <div class="cabecera-pagina"><div><h1>Nueva marca</h1><p>Guarda el resultado de una prueba física.</p></div></div>
+    var idEditar = parametroUrl('id');   // null si es una marca nueva
+    var titulo = 'Nueva marca';
+    if (idEditar !== null) {
+        titulo = 'Editar marca';
+    }
+
+    ponerContenido(titulo, `
+        <div class="cabecera-pagina"><div><h1>${titulo}</h1><p>Guarda el resultado de una prueba física.</p></div></div>
 
         <form id="form-marca" class="formulario tarjeta" novalidate>
             <div class="campo">
@@ -53,6 +59,9 @@ function paginaMarcaForm(usuario) {
         for (var i = 0; i < marcaPruebas.length; i++) {
             anadirOpcion(lista, marcaPruebas[i].id_prueba, marcaPruebas[i].nombre);
         }
+        if (idEditar !== null) {
+            marcaRellenar(respuesta.marcas, idEditar);
+        }
     });
 
     document.getElementById('id_prueba').addEventListener('change', function () {
@@ -61,6 +70,23 @@ function paginaMarcaForm(usuario) {
     });
     document.getElementById('valor').addEventListener('input', marcaActualizarAviso);
     document.getElementById('form-marca').addEventListener('submit', marcaGuardar);
+}
+
+// Modo editar: rellenamos el formulario con los datos de la marca
+function marcaRellenar(marcas, id) {
+    for (var i = 0; i < marcas.length; i++) {
+        if (String(marcas[i].id_marca) === id) {
+            document.getElementById('id_prueba').value = marcas[i].id_prueba;
+            document.getElementById('fecha').value = marcas[i].fecha;
+            document.getElementById('valor').value = textoMarca(marcas[i].valor, marcas[i].unidad);
+            document.getElementById('observaciones').value = marcas[i].observaciones || '';
+            marcaActualizarAyuda();
+            marcaActualizarAviso();
+            return;
+        }
+    }
+    guardarAvisoParaDespues('error', 'No se ha encontrado la marca.');
+    irA('fisico');
 }
 
 // Prueba elegida en la lista (o null si no hay ninguna)
@@ -99,13 +125,13 @@ function marcaActualizarAviso() {
     aviso.hidden = false;
     aviso.className = 'aviso-minimo';
 
-    if (!marcaPremium) {
-        aviso.textContent = 'Con Premium verás aquí tu mínimo y si lo cumples.';
-        return;
-    }
     var minimo = marcaMinimos[prueba.id_prueba];
     if (minimo === undefined) {
-        aviso.textContent = 'Esta prueba no se exige en tu categoría.';
+        if (marcaPremium) {
+            aviso.innerHTML = 'No te exigen esta prueba. Si te la piden, <a href="#minimos">pon tu mínimo</a>.';
+        } else {
+            aviso.innerHTML = '<a href="#minimos">Pon tu mínimo</a> y verás aquí si lo cumples. El oficial es del plan Premium.';
+        }
         return;
     }
 
@@ -151,10 +177,16 @@ function marcaGuardar(evento) {
     }
     var datos = datosDelFormulario(formulario);
     datos.valor = valor;
+    var idEditar = parametroUrl('id');
+    var mensaje = 'Marca guardada.';
+    if (idEditar !== null) {
+        datos.id = idEditar;
+        mensaje = 'Marca actualizada.';
+    }
 
     llamarApi('fisico', 'guardar_marca', datos, function (respuesta) {
         if (respuesta.ok) {
-            guardarAvisoParaDespues('ok', 'Marca guardada.');
+            guardarAvisoParaDespues('ok', mensaje);
             irA('fisico?prueba=' + prueba.id_prueba);
             return;
         }

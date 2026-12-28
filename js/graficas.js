@@ -64,7 +64,7 @@ function dibujarGrafica(idCanvas, opciones) {
             linea.push(opciones.minimo);
         }
         series.push({
-            label: 'Mínimo de tu categoría',
+            label: 'Mínimo',
             data: linea,
             borderColor: colorDelCss('--lavanda-osc'),
             borderDash: [6, 6],

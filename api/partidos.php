@@ -5,7 +5,9 @@
  *   GET  partidos.php?accion=ver&id=5                -> un partido con sus incidencias
  *   POST partidos.php?accion=guardar                 -> nuevo o editar (si llega id)
  *   POST partidos.php?accion=borrar                  -> {id}
+ *   GET  partidos.php?accion=decisiones              -> todas mis incidencias (para analizar los aciertos)
  *   POST partidos.php?accion=guardar_incidencia      -> {id_partido, minuto, id_tipo, descripcion, acierto}
+ *                                                       nueva o editar (si llega id)
  *   POST partidos.php?accion=borrar_incidencia       -> {id}
  */
 require 'conexion.php';
@@ -16,6 +18,15 @@ $idUsuario = $usuario['id_usuario'];
 $limite = null;
 if (!esPremium($usuario)) {
     $limite = $config['app']['limite_partidos'];
+}
+
+// Si el partido cuenta las tarjetas y los penaltis con sus incidencias, los vuelve a sumar
+function recontarIncidencias($idPartido)
+{
+    $cuenta = "(SELECT LEAST(COUNT(*), 99) FROM incidencias i JOIN tipos_incidencia t ON t.id_tipo = i.id_tipo
+                WHERE i.id_partido = partidos.id_partido AND t.nombre = ?)";
+    consulta("UPDATE partidos SET amarillas = $cuenta, rojas = $cuenta, penaltis = $cuenta
+              WHERE id_partido = ? AND contar_incidencias = 1", ['Amarilla', 'Roja', 'Penalti', $idPartido]);
 }
 
 // ---------- Listar ----------
@@ -38,11 +49,35 @@ if ($accion == 'ver') {
     responder(['ok' => true, 'partido' => $partido, 'incidencias' => $incidencias]);
 }
 
+// ---------- Decisiones ----------
+if ($accion == 'decisiones') {
+    $decisiones = filas('SELECT i.id_partido, i.minuto, i.acierto, i.descripcion, t.nombre AS tipo,
+                                p.fecha, p.equipo_local, p.equipo_visitante
+                         FROM incidencias i
+                         JOIN partidos p ON p.id_partido = i.id_partido
+                         JOIN tipos_incidencia t ON t.id_tipo = i.id_tipo
+                         WHERE p.id_usuario = ? ORDER BY p.fecha DESC, p.id_partido DESC, i.minuto', [$idUsuario]);
+    responder(['ok' => true, 'decisiones' => $decisiones]);
+}
+
 // ---------- Guardar (nuevo o editar) ----------
 if ($accion == 'guardar') {
     exigirPost();
     $datos = leerDatos();
     $id = (int) ($datos['id'] ?? 0);
+
+    // Cada partido nuevo llega con una clave al azar. Si se envía dos veces (por ejemplo, porque
+    // se cortó la conexión antes de recibir la respuesta), no se guarda repetido.
+    $claveEnvio = $datos['clave_envio'] ?? null;
+    if (!is_string($claveEnvio) || !preg_match('/^[0-9a-f]{32}$/', $claveEnvio)) {
+        $claveEnvio = null;
+    }
+    if ($id == 0 && $claveEnvio !== null) {
+        $yaGuardado = valor('SELECT id_partido FROM partidos WHERE id_usuario = ? AND clave_envio = ?', [$idUsuario, $claveEnvio]);
+        if ($yaGuardado !== false) {
+            responder(['ok' => true, 'id' => (int) $yaGuardado]);
+        }
+    }
 
     if ($id > 0) {
         // Editar: tiene que ser un partido mío
@@ -73,6 +108,20 @@ if ($accion == 'guardar') {
     if ($visitante == '' || mb_strlen($visitante) > 80) {
         $errores['equipo_visitante'] = 'Escribe el equipo visitante (máximo 80 caracteres).';
     }
+    $categoria = trim($datos['categoria'] ?? '');
+    if (mb_strlen($categoria) > 60) {
+        $errores['categoria'] = 'La categoría no puede superar 60 caracteres.';
+    }
+    if ($categoria == '') {
+        $categoria = null;
+    }
+    $campoJuego = trim($datos['campo'] ?? '');
+    if (mb_strlen($campoJuego) > 100) {
+        $errores['campo'] = 'El campo no puede superar 100 caracteres.';
+    }
+    if ($campoJuego == '') {
+        $campoJuego = null;
+    }
     $rol = $datos['rol_arbitral'] ?? '';
     if (!isset(listaRoles()[$rol])) {
         $errores['rol_arbitral'] = 'Elige tu rol en el partido.';
@@ -85,6 +134,13 @@ if ($accion == 'guardar') {
             $errores[$campo] = 'Escribe un número entre 0 y 99.';
         }
         $numeros[$campo] = $numero;
+    }
+    $contar = 0;
+    if (!empty($datos['contar_incidencias'])) {
+        $contar = 1;   // las tarjetas y los penaltis salen de las incidencias, no de lo que llegue aquí
+        $numeros['amarillas'] = 0;
+        $numeros['rojas'] = 0;
+        $numeros['penaltis'] = 0;
     }
     $nota = (int) ($datos['autoevaluacion'] ?? 0);
     if ($nota < 1 || $nota > 10) {
@@ -102,22 +158,33 @@ if ($accion == 'guardar') {
         responderError('Revisa los campos marcados.', 422, $errores);
     }
 
-    $valores = [$fecha, $competicion, $local, $visitante, $rol,
+    $valores = [$fecha, $competicion, $categoria, $local, $visitante, $campoJuego, $rol,
                 $numeros['goles_local'], $numeros['goles_visitante'], $numeros['amarillas'],
-                $numeros['rojas'], $numeros['penaltis'], $nota, $notas];
+                $numeros['rojas'], $numeros['penaltis'], $contar, $nota, $notas];
 
     if ($id > 0) {
         $valores[] = $id;
-        consulta('UPDATE partidos SET fecha = ?, competicion = ?, equipo_local = ?, equipo_visitante = ?, rol_arbitral = ?,
-                  goles_local = ?, goles_visitante = ?, amarillas = ?, rojas = ?, penaltis = ?, autoevaluacion = ?, notas = ?
+        consulta('UPDATE partidos SET fecha = ?, competicion = ?, categoria = ?, equipo_local = ?, equipo_visitante = ?, campo = ?, rol_arbitral = ?,
+                  goles_local = ?, goles_visitante = ?, amarillas = ?, rojas = ?, penaltis = ?, contar_incidencias = ?, autoevaluacion = ?, notas = ?
                   WHERE id_partido = ?', $valores);
     } else {
+        $valores[] = $claveEnvio;
         $valores[] = $idUsuario;
-        consulta('INSERT INTO partidos (fecha, competicion, equipo_local, equipo_visitante, rol_arbitral,
-                  goles_local, goles_visitante, amarillas, rojas, penaltis, autoevaluacion, notas, id_usuario)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', $valores);
-        $id = (int) $db->lastInsertId();
+        // IGNORE: si el mismo partido llega dos veces a la vez, la clave única deja pasar solo uno
+        $ignorar = '';
+        if ($claveEnvio !== null) {
+            $ignorar = 'IGNORE';
+        }
+        $sentencia = consulta("INSERT $ignorar INTO partidos (fecha, competicion, categoria, equipo_local, equipo_visitante, campo, rol_arbitral,
+                  goles_local, goles_visitante, amarillas, rojas, penaltis, contar_incidencias, autoevaluacion, notas, clave_envio, id_usuario)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", $valores);
+        if ($sentencia->rowCount() == 0) {
+            $id = (int) valor('SELECT id_partido FROM partidos WHERE id_usuario = ? AND clave_envio = ?', [$idUsuario, $claveEnvio]);
+        } else {
+            $id = (int) $db->lastInsertId();
+        }
     }
+    recontarIncidencias($id);
     responder(['ok' => true, 'id' => $id]);
 }
 
@@ -130,13 +197,18 @@ if ($accion == 'borrar') {
     responder(['ok' => true]);
 }
 
-// ---------- Añadir incidencia ----------
+// ---------- Guardar incidencia (nueva o editar) ----------
 if ($accion == 'guardar_incidencia') {
     exigirPost();
     $datos = leerDatos();
     $idPartido = (int) ($datos['id_partido'] ?? 0);
     if (valor('SELECT COUNT(*) FROM partidos WHERE id_partido = ? AND id_usuario = ?', [$idPartido, $idUsuario]) == 0) {
         responderError('No se ha encontrado el partido.', 404);
+    }
+    // Editar: la incidencia tiene que ser de ese mismo partido
+    $id = (int) ($datos['id'] ?? 0);
+    if ($id > 0 && valor('SELECT COUNT(*) FROM incidencias WHERE id_incidencia = ? AND id_partido = ?', [$id, $idPartido]) == 0) {
+        responderError('No se ha encontrado la incidencia.', 404);
     }
 
     $errores = [];
@@ -167,8 +239,14 @@ if ($accion == 'guardar_incidencia') {
     if (count($errores) > 0) {
         responderError('Revisa los campos marcados.', 422, $errores);
     }
-    consulta('INSERT INTO incidencias (id_partido, id_tipo, minuto, descripcion, acierto) VALUES (?, ?, ?, ?, ?)',
-        [$idPartido, $idTipo, (int) $minuto, $descripcion, $acierto]);
+    if ($id > 0) {
+        consulta('UPDATE incidencias SET id_tipo = ?, minuto = ?, descripcion = ?, acierto = ? WHERE id_incidencia = ?',
+            [$idTipo, (int) $minuto, $descripcion, $acierto, $id]);
+    } else {
+        consulta('INSERT INTO incidencias (id_partido, id_tipo, minuto, descripcion, acierto) VALUES (?, ?, ?, ?, ?)',
+            [$idPartido, $idTipo, (int) $minuto, $descripcion, $acierto]);
+    }
+    recontarIncidencias($idPartido);
     responder(['ok' => true]);
 }
 
@@ -176,9 +254,14 @@ if ($accion == 'guardar_incidencia') {
 if ($accion == 'borrar_incidencia') {
     exigirPost();
     $datos = leerDatos();
+    $id = (int) ($datos['id'] ?? 0);
     // Solo si la incidencia es de un partido mío
-    consulta('DELETE i FROM incidencias i JOIN partidos p ON p.id_partido = i.id_partido
-              WHERE i.id_incidencia = ? AND p.id_usuario = ?', [(int) ($datos['id'] ?? 0), $idUsuario]);
+    $idPartido = valor('SELECT p.id_partido FROM incidencias i JOIN partidos p ON p.id_partido = i.id_partido
+                        WHERE i.id_incidencia = ? AND p.id_usuario = ?', [$id, $idUsuario]);
+    if ($idPartido !== false) {
+        consulta('DELETE FROM incidencias WHERE id_incidencia = ?', [$id]);
+        recontarIncidencias($idPartido);
+    }
     responder(['ok' => true]);
 }
 

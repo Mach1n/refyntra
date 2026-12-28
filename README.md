@@ -12,13 +12,17 @@ Para probarla sin registrarte: `arbitro@refyntra.test` / `Demo1234!`. Es una cue
 
 ## Qué hace
 
-- **Diario de partidos:** resultado, tarjetas, rol, autoevaluación e incidencias minuto a minuto.
-- **Estadísticas:** evolución de la autoevaluación, resumen por competición y aciertos por regla.
+- **Diario de partidos:** resultado, tarjetas, rol, autoevaluación e incidencias minuto a minuto. Las tarjetas se pueden contar solas a partir de las incidencias.
+- **Sin cobertura:** los partidos se pueden apuntar sin conexión; se guardan en el móvil y se envían solos cuando vuelve.
+- **Análisis de decisiones:** en qué tipo de jugadas y en qué momento del partido se falla más.
+- **Estadísticas e informe:** evolución, resumen por competición, aciertos por regla y un informe de la temporada en PDF.
 - **Tests de reglamento:** 340 preguntas de las 17 reglas, con explicación y un modo para repasar solo los fallos.
-- **Seguimiento físico:** marcas y entrenamientos, comparados con los mínimos de cada categoría y sexo.
+- **Seguimiento físico:** marcas y entrenamientos, comparados con los mínimos oficiales o con los que pida cada colegio. También se pueden añadir pruebas propias.
 - **Cuentas:** plan gratuito con límites y 30 días de Premium de prueba. El pago no está implementado.
 
 ![Panel con el resumen de la temporada](capturas/panel.webp)
+
+![Análisis de las decisiones en Estadísticas](capturas/estadisticas.webp)
 
 | Panel en el móvil | Test de reglamento | Comparativa con los mínimos |
 |---|---|---|
@@ -32,7 +36,7 @@ Las capturas usan los datos de ejemplo.
 |---|---|
 | Interfaz | HTML, CSS y JavaScript sin framework, en una sola página; Chart.js para las gráficas |
 | API | PHP 8 con PDO; contesta siempre en JSON |
-| Base de datos | MySQL / MariaDB, 16 tablas |
+| Base de datos | MySQL / MariaDB, 19 tablas |
 | Pruebas | `node:test`, ejecutadas en GitHub Actions |
 
 Algunas decisiones:
@@ -44,6 +48,8 @@ Algunas decisiones:
 
 - **Bloqueo por intentos:** 5 contraseñas falladas en la misma cuenta y desde la misma IP bloquean el acceso 15 minutos. Se mira también la IP para que nadie pueda dejar fuera a otra persona.
 - **Recuperar la contraseña:** el enlace dura una hora y sirve una sola vez. En la base de datos solo se guarda su resumen (SHA-256), y al usarlo se cierran las sesiones abiertas.
+
+- **Partidos sin conexión sin duplicados:** cada partido lleva una clave al azar. Si se corta la conexión después de guardarlo pero antes de recibir la respuesta, el segundo envío no crea otro.
 
 ## Probarlo en local (XAMPP)
 
@@ -58,11 +64,11 @@ Algunas decisiones:
 
 Para que se envíen los correos de recuperación, copia `config/local.ejemplo.php` como `config/local.php` y pon los datos de una cuenta SMTP. Ese archivo no se sube a GitHub. Sin él, todo lo demás funciona igual.
 
-Si ya tenías la base de datos creada, importa `sql/actualizacion_seguridad.sql`: añade las tablas nuevas sin borrar nada.
+Si ya tenías la base de datos creada, importa los archivos `sql/actualizacion_*.sql`, primero `seguridad` y después `mejoras`: añaden lo nuevo sin borrar nada.
 
 ## Pruebas automáticas
 
-43 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
+56 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
 
 ```
 node --test pruebas/api.test.mjs
@@ -87,8 +93,8 @@ Las reglas para cambiar el código están en [AGENTS.md](AGENTS.md).
 
 ## Próximos pasos
 
-- Estadísticas de las decisiones acertadas y mejorables por tipo de incidencia.
-- Apuntar partidos sin conexión.
+- Apuntar también las incidencias sin conexión.
+- Comparar las decisiones entre temporadas.
 
 ---
 

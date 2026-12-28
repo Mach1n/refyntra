@@ -1,6 +1,9 @@
 /*
  * Pantalla: detalle de un partido con sus incidencias (#partido?id=5).
  */
+var partidoIncidencias = [];           // las del partido que se está viendo
+var partidoIncidenciaEditada = null;   // id de la que se está corrigiendo (null = nueva)
+
 function paginaPartido() {
     ponerContenido('Partido', `
         <div class="cabecera-pagina">
@@ -20,6 +23,7 @@ function paginaPartido() {
             <div class="cifra"><span class="etiqueta">Penaltis</span><span class="valor" id="cifra-penaltis">–</span></div>
             <div class="cifra"><span class="etiqueta">Autoevaluación</span><span class="valor" id="cifra-nota">–</span></div>
         </div>
+        <p class="apagado pequeno" id="texto-contar" hidden>Las tarjetas y los penaltis se cuentan con las incidencias.</p>
 
         <section class="tarjeta" id="caja-notas" style="margin-bottom:1rem" hidden>
             <h2>Notas</h2>
@@ -57,7 +61,10 @@ function paginaPartido() {
                             <option value="0">Mejorable</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primario">Añadir incidencia</button>
+                    <div class="acciones" style="margin-top:0">
+                        <button type="submit" class="btn btn-primario" id="boton-incidencia">Añadir incidencia</button>
+                        <button type="button" class="btn btn-secundario" id="boton-cancelar" hidden>Cancelar</button>
+                    </div>
                 </form>
             </section>
         </div>`);
@@ -70,7 +77,9 @@ function paginaPartido() {
         }
     });
 
+    partidoIncidenciaEditada = null;
     document.getElementById('form-incidencia').addEventListener('submit', partidoGuardarIncidencia);
+    document.getElementById('boton-cancelar').addEventListener('click', partidoLimpiarIncidencia);
     partidoCargar();
 }
 
@@ -85,8 +94,16 @@ function partidoCargar() {
         document.title = p.equipo_local + ' - ' + p.equipo_visitante + ' · Refyntra';
         document.getElementById('titulo-partido').textContent =
             p.equipo_local + ' ' + p.goles_local + ' - ' + p.goles_visitante + ' ' + p.equipo_visitante;
-        document.getElementById('datos-partido').textContent =
-            fechaES(p.fecha) + ' · ' + p.competicion + ' · ' + ROLES[p.rol_arbitral];
+        var datos = [fechaES(p.fecha), p.competicion];
+        if (p.categoria) {
+            datos.push(p.categoria);
+        }
+        if (p.campo) {
+            datos.push(p.campo);
+        }
+        datos.push(ROLES[p.rol_arbitral]);
+        document.getElementById('datos-partido').textContent = datos.join(' · ');
+        document.getElementById('texto-contar').hidden = Number(p.contar_incidencias) !== 1;
         document.getElementById('enlace-editar').href = '#partido_form?id=' + p.id_partido;
 
         document.getElementById('cifra-amarillas').textContent = p.amarillas;
@@ -98,6 +115,7 @@ function partidoCargar() {
             document.getElementById('texto-notas').textContent = p.notas;
             document.getElementById('caja-notas').hidden = false;
         }
+        partidoIncidencias = respuesta.incidencias;
         partidoPintarIncidencias(respuesta.incidencias);
     });
 }
@@ -127,7 +145,8 @@ function partidoPintarIncidencias(incidencias) {
             + '<span class="minuto">' + inc.minuto + '\'</span><span class="etiqueta-tipo">' + escaparHtml(inc.tipo) + '</span>'
             + valoracion + descripcion
             + '</div>'
-            + '<button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + inc.id_incidencia + '">Borrar<span class="solo-lectores"> incidencia del minuto ' + inc.minuto + '</span></button>'
+            + '<div class="acciones"><button type="button" class="btn btn-secundario btn-pequeno" data-editar="' + inc.id_incidencia + '">Editar<span class="solo-lectores"> incidencia del minuto ' + inc.minuto + '</span></button>'
+            + '<button type="button" class="btn btn-peligro btn-pequeno" data-borrar="' + inc.id_incidencia + '">Borrar<span class="solo-lectores"> incidencia del minuto ' + inc.minuto + '</span></button></div>'
             + '</li>';
     }
     html += '</ul>';
@@ -139,6 +158,43 @@ function partidoPintarIncidencias(incidencias) {
             partidoBorrarIncidencia(this.getAttribute('data-borrar'));
         });
     }
+    var editar = caja.querySelectorAll('[data-editar]');
+    for (var k = 0; k < editar.length; k++) {
+        editar[k].addEventListener('click', function () {
+            partidoEditarIncidencia(this.getAttribute('data-editar'));
+        });
+    }
+}
+
+// Lleva una incidencia al formulario para corregirla
+function partidoEditarIncidencia(id) {
+    for (var i = 0; i < partidoIncidencias.length; i++) {
+        var inc = partidoIncidencias[i];
+        if (String(inc.id_incidencia) === id) {
+            partidoLimpiarIncidencia();
+            partidoIncidenciaEditada = id;
+            document.getElementById('minuto').value = inc.minuto;
+            document.getElementById('id_tipo').value = inc.id_tipo;
+            document.getElementById('descripcion').value = inc.descripcion || '';
+            document.getElementById('acierto').value = inc.acierto === null ? '' : inc.acierto;
+            document.getElementById('t-nueva').textContent = 'Editar incidencia';
+            document.getElementById('boton-incidencia').textContent = 'Guardar cambios';
+            document.getElementById('boton-cancelar').hidden = false;
+            document.getElementById('t-nueva').scrollIntoView({ block: 'center' });
+            document.getElementById('minuto').focus();
+        }
+    }
+}
+
+// Deja el formulario listo para una incidencia nueva
+function partidoLimpiarIncidencia() {
+    var formulario = document.getElementById('form-incidencia');
+    partidoIncidenciaEditada = null;
+    formulario.reset();
+    formulario.querySelectorAll('input, select').forEach(quitarError);
+    document.getElementById('t-nueva').textContent = 'Añadir incidencia';
+    document.getElementById('boton-incidencia').textContent = 'Añadir incidencia';
+    document.getElementById('boton-cancelar').hidden = true;
 }
 
 function partidoGuardarIncidencia(evento) {
@@ -149,11 +205,16 @@ function partidoGuardarIncidencia(evento) {
     }
     var datos = datosDelFormulario(formulario);
     datos.id_partido = parametroUrl('id');
+    var mensaje = 'Incidencia añadida.';
+    if (partidoIncidenciaEditada !== null) {
+        datos.id = partidoIncidenciaEditada;
+        mensaje = 'Incidencia actualizada.';
+    }
 
     llamarApi('partidos', 'guardar_incidencia', datos, function (respuesta) {
         if (respuesta.ok) {
-            formulario.reset();
-            mostrarAviso('ok', 'Incidencia añadida.');
+            partidoLimpiarIncidencia();
+            mostrarAviso('ok', mensaje);
             partidoCargar();
         } else {
             mostrarErroresServidor(formulario, respuesta.errores);
@@ -167,6 +228,9 @@ function partidoBorrarIncidencia(id) {
     }
     llamarApi('partidos', 'borrar_incidencia', { id: id }, function () {
         mostrarAviso('ok', 'Incidencia borrada.');
+        if (partidoIncidenciaEditada === id) {
+            partidoLimpiarIncidencia();
+        }
         partidoCargar();
     });
 }

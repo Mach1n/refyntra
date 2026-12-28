@@ -62,6 +62,13 @@ function leerMarca(texto, unidad) {
     return numero;
 }
 
+// Al revés que leerMarca: 570 -> "9:30", 1 -> "apto". Sirve para rellenar un campo al editar
+function textoMarca(valor, unidad) {
+    if (unidad === 's') { return numeroES(valor, 2); }
+    if (unidad === 'nivel') { return String(Number(valor)); }
+    return formatearMarca(valor, unidad).toLowerCase();
+}
+
 // Escribe una marca de forma bonita: 6,20 s · 8:30 · nivel 17.5 · Apto
 function formatearMarca(valor, unidad) {
     valor = Number(valor);
@@ -83,6 +90,19 @@ function formatearMarca(valor, unidad) {
         return 'No apto';
     }
     return numeroES(valor, 2) + ' s';
+}
+
+// ¿Hay algún mínimo con el que comparar?
+function hayMinimos(minimos) {
+    return Object.keys(minimos).length > 0;
+}
+
+// Qué decir cuando no hay ningún mínimo (HTML)
+function textoSinMinimos(premium) {
+    if (premium) {
+        return 'No tienes ningún mínimo con el que comparar. <a href="#minimos">Pon los que te exigen a ti</a>.';
+    }
+    return '<a href="#minimos">Pon los mínimos que te exigen</a> y te diremos si los cumples. Los oficiales de cada categoría son del plan Premium.';
 }
 
 // ¿La marca cumple el mínimo? En las pruebas de tiempo gana el número más bajo.
@@ -141,8 +161,8 @@ function ultimaMarca(marcas, idPrueba) {
     return null;
 }
 
-// HTML de una prueba comparada con su mínimo (panel y comparativa).
-// Devuelve '' si la prueba no tiene mínimo en tu categoría.
+// HTML de una prueba comparada con su mínimo (panel, comparativa e informe).
+// Devuelve '' si no te exigen esa prueba.
 function htmlPruebaMinimo(prueba, marcas, minimos, conDetalles) {
     var minimo = minimos[prueba.id_prueba];
     if (minimo === undefined) {

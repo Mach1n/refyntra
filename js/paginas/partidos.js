@@ -5,8 +5,10 @@
 var diarioPartidos = [];     // lo que devuelve la API
 var diarioPagina = 1;        // página de la lista que se está viendo
 var DIARIO_POR_PAGINA = 15;
+var diarioUsuario = null;    // id del usuario, para enseñar sus partidos pendientes de enviar
 
-function paginaPartidos() {
+function paginaPartidos(usuario) {
+    diarioUsuario = usuario.id_usuario;
     ponerContenido('Diario de partidos', `
         <div class="cabecera-pagina">
             <div>
@@ -15,6 +17,13 @@ function paginaPartidos() {
             </div>
             <a class="btn btn-primario" href="#partido_form">+ Nuevo partido</a>
         </div>
+
+        <!-- Partidos apuntados sin conexión que todavía no están en el servidor -->
+        <section class="tarjeta pendientes" id="caja-pendientes" aria-labelledby="t-pendientes" hidden>
+            <h2 id="t-pendientes">Pendientes de enviar</h2>
+            <p class="apagado">Están guardados en este dispositivo. Se envían solos cuando hay conexión.</p>
+            <ul class="lista-incidencias" id="lista-pendientes"></ul>
+        </section>
 
         <details class="tarjeta filtros">
             <summary id="titulo-filtros">Filtros</summary>
@@ -77,18 +86,52 @@ function paginaPartidos() {
         diarioPintar();
     });
 
+    diarioPendientes();
     diarioCargar();
 }
 
 function diarioCargar() {
     llamarApi('partidos', 'listar', null, function (respuesta) {
         diarioPartidos = respuesta.partidos;
-        var texto = diarioPartidos.length + ' partido(s) registrados';
+        var texto = contar(diarioPartidos.length, 'partido registrado', 'partidos registrados');
         if (respuesta.limite !== null) {
             texto = texto + ' de ' + respuesta.limite + ' permitidos en el plan gratuito';
         }
         document.getElementById('texto-total').textContent = texto + '.';
         diarioPintar();
+    }, function () {
+        document.getElementById('texto-total').textContent = 'Sin conexión.';
+        document.getElementById('caja-lista').innerHTML =
+            '<p class="apagado">No se puede leer tu diario sin conexión, pero puedes <a href="#partido_form">apuntar un partido</a>.</p>';
+    });
+}
+
+// Partidos que están guardados aquí y todavía no han llegado al servidor
+function diarioPendientes() {
+    var lista = pendientesDe(diarioUsuario);
+    var html = '';
+    for (var i = 0; i < lista.length; i++) {
+        var p = lista[i].datos;
+        var nombre = escaparHtml(p.equipo_local) + ' - ' + escaparHtml(p.equipo_visitante);
+        var estado = '';
+        if (lista[i].error !== null) {
+            estado = '<div class="error-campo">No se pudo enviar: ' + escaparHtml(lista[i].error) + '</div>';
+        }
+        html += '<li><div><strong>' + nombre + '</strong><div class="apagado">' + fechaES(p.fecha) + ' · '
+            + escaparHtml(p.competicion) + '</div>' + estado + '</div>'
+            + '<div class="acciones"><a class="btn btn-secundario btn-pequeno" href="#partido_form?pendiente=' + escaparHtml(p.clave_envio) + '">Editar<span class="solo-lectores"> ' + nombre + '</span></a>'
+            + '<button type="button" class="btn btn-peligro btn-pequeno" data-descartar="' + escaparHtml(p.clave_envio) + '">Descartar<span class="solo-lectores"> ' + nombre + '</span></button></div></li>';
+    }
+    document.getElementById('lista-pendientes').innerHTML = html;
+    document.getElementById('caja-pendientes').hidden = lista.length === 0;
+
+    document.querySelectorAll('[data-descartar]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            if (confirm('Este partido todavía no está en el servidor. ¿Seguro que quieres descartarlo?')) {
+                quitarPendiente(this.getAttribute('data-descartar'));
+                diarioPendientes();
+            }
+        });
     });
 }
 
@@ -142,9 +185,13 @@ function diarioPintar() {
     for (var i = desde; i < hasta; i++) {
         var p = lista[i];
         var nombre = escaparHtml(p.equipo_local) + ' - ' + escaparHtml(p.equipo_visitante);
+        var categoria = '';
+        if (p.categoria) {
+            categoria = '<div class="pequeno apagado">' + escaparHtml(p.categoria) + '</div>';
+        }
         filas += '<tr>'
             + '<td data-label="Fecha">' + fechaES(p.fecha) + '</td>'
-            + '<td data-label="Competición">' + escaparHtml(p.competicion) + '</td>'
+            + '<td data-label="Competición">' + escaparHtml(p.competicion) + categoria + '</td>'
             + '<td class="titulo"><a href="#partido?id=' + p.id_partido + '">' + nombre + '</a></td>'
             + '<td data-label="Resultado">' + p.goles_local + ' - ' + p.goles_visitante + '</td>'
             + '<td data-label="Rol">' + ROLES[p.rol_arbitral] + '</td>'

@@ -53,7 +53,7 @@ function paginaPortada() {
                     </article>
                     <article class="funcion">
                         <h3>Preparación física</h3>
-                        <p>Guarda tus marcas de velocidad, 2000 m, SDS y Yo-Yo y compáralas con los mínimos de tu categoría.</p>
+                        <p>Guarda tus marcas de velocidad, 2000 m, SDS y Yo-Yo y compáralas con los mínimos de tu categoría o con los que pida tu colegio.</p>
                         <div class="muestra" aria-hidden="true">
                             <div class="muestra-marca"><span>Velocidad 40 m</span><b>5,98 s</b><span class="pastilla ok">Mínimo 6,20</span></div>
                             <div class="muestra-marca"><span>2000 m</span><b>8:52</b><span class="pastilla no">Mínimo 8:30</span></div>
@@ -96,8 +96,9 @@ function paginaPortada() {
                             <tr><td>Partidos en el diario</td><td>Hasta <span data-dato="limitePartidos">20</span></td><td class="si">Sin límite</td></tr>
                             <tr><td>Tests de reglamento</td><td><span data-dato="limiteTests">10</span> por semana</td><td class="si">Sin límite</td></tr>
                             <tr><td>Marcas físicas y entrenamientos</td><td class="si">Sí</td><td class="si">Sí</td></tr>
-                            <tr><td>Estadísticas de la temporada</td><td class="si">Sí</td><td class="si">Sí</td></tr>
-                            <tr><td>Comparar con los mínimos de tu categoría</td><td>No</td><td class="si">Sí</td></tr>
+                            <tr><td>Estadísticas e informe en PDF</td><td class="si">Sí</td><td class="si">Sí</td></tr>
+                            <tr><td>Comparar con los mínimos que pongas tú</td><td class="si">Sí</td><td class="si">Sí</td></tr>
+                            <tr><td>Mínimos oficiales de tu categoría</td><td>No</td><td class="si">Sí</td></tr>
                         </tbody>
                     </table>
                 </div>
