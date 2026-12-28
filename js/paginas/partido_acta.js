@@ -268,9 +268,14 @@ function partidoActaFila(tarjeta) {
                 <option value="0">Mejorable</option>
             </select>
         </div>
+        <div class="campo motivo">
+            <label for="tarjeta-motivo-${n}">Motivo (opcional)</label>
+            <input type="text" id="tarjeta-motivo-${n}" data-dato="descripcion" maxlength="255">
+        </div>
         <button type="button" class="btn btn-peligro btn-pequeno">Quitar<span class="solo-lectores"> esta línea</span></button>`;
     fila.querySelector('[data-dato="tipo"]').value = tarjeta.tipo;
     fila.querySelector('[data-dato="acierto"]').value = tarjeta.acierto || '';
+    fila.querySelector('[data-dato="descripcion"]').value = tarjeta.descripcion || '';
     var minuto = fila.querySelector('[data-dato="minuto"]');
     minuto.value = tarjeta.minuto === null ? '' : tarjeta.minuto;
     fila.querySelector('button').addEventListener('click', function () {
@@ -291,7 +296,8 @@ function partidoActaLeerTarjetas() {
         lista.push({
             tipo: fila.querySelector('[data-dato="tipo"]').value,
             minuto: fila.querySelector('[data-dato="minuto"]').value,
-            acierto: fila.querySelector('[data-dato="acierto"]').value
+            acierto: fila.querySelector('[data-dato="acierto"]').value,
+            descripcion: fila.querySelector('[data-dato="descripcion"]').value.trim()
         });
     });
     return lista;

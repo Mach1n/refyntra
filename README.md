@@ -13,7 +13,7 @@ Para probarla sin registrarte: `arbitro@refyntra.test` / `Demo1234!`. Es una cue
 ## Qué hace
 
 - **Diario de partidos:** resultado, tarjetas, rol, autoevaluación e incidencias minuto a minuto. Las tarjetas se pueden contar solas a partir de las incidencias.
-- **Rellenar con el acta:** se sube el PDF del acta o una captura y se leen la fecha, los equipos, el resultado y las tarjetas con su minuto. La lectura se hace en el propio dispositivo, sin enviar el archivo, y se puede corregir todo antes de guardar.
+- **Rellenar con el acta:** se sube el PDF del acta o una captura y se leen la fecha, los equipos, el resultado y las tarjetas con su minuto y su motivo. La lectura se hace en el propio dispositivo, sin enviar el archivo, y se puede corregir todo antes de guardar.
 - **Sin cobertura:** los partidos se pueden apuntar sin conexión; se guardan en el móvil y se envían solos cuando vuelve.
 - **Análisis de decisiones:** en qué tipo de jugadas y en qué momento del partido se falla más.
 - **Estadísticas e informe:** evolución, resumen por competición, aciertos por regla y un informe de la temporada en PDF.

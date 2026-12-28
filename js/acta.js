@@ -360,7 +360,10 @@ function actaNombre(texto) {
         if (palabra.indexOf('.') !== -1 || palabra.length === 1 || !/[aeiouáéíóúü]/i.test(palabra)) {
             return palabra.toUpperCase();
         }
-        return palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase();
+        // También la letra que va detrás de un guion: "Monte-Alto"
+        return palabra.toLowerCase().replace(/(^|-)([a-záéíóúüñ])/g, function (todo, guion, letra) {
+            return guion + letra.toUpperCase();
+        });
     }).join(' ');
 }
 
@@ -373,9 +376,9 @@ function actaFecha(texto) {
     return encontrado[3] + '-' + ('0' + encontrado[2]).slice(-2) + '-' + ('0' + encontrado[1]).slice(-2);
 }
 
-// "SEGUNDA (LUGO | GRUPO 2)" -> "Segunda"
+// "SEGUNDA (LUGO | GRUPO 2)" -> "Segunda"; "2ª XUVENIL - Amistoso" -> "2ª Xuvenil"
 function actaCategoria(texto) {
-    var nombre = texto.replace(/\(.*$/, '').trim();
+    var nombre = texto.replace(/\(.*$/, '').replace(/\s+-\s+(amistoso|copa|torneo).*$/i, '').trim();
     return nombre.length < 4 ? null : actaNombre(nombre).slice(0, 60);
 }
 
@@ -410,7 +413,8 @@ function actaEtiqueta(lineas, expresion) {
 function actaDatosGenerales(lineas, ancho, datos) {
     for (var i = 0; i < lineas.length; i++) {
         var texto = lineas[i].texto;
-        if (datos.fecha === null || /fecha/i.test(texto)) {
+        // "Fecha cierre" es cuando se cerró el acta, no cuando se jugó
+        if (!/cierre/i.test(texto) && (datos.fecha === null || /fecha/i.test(texto))) {
             datos.fecha = actaFecha(texto) || datos.fecha;
         }
         // "SEGUNDA (LUGO | GRUPO 2)   Jornada 9". A veces "Jornada" sale en una línea aparte.
@@ -431,12 +435,11 @@ function actaDatosGenerales(lineas, ancho, datos) {
     if (competicion !== null) {
         datos.categoria = actaCategoria(competicion) || datos.categoria;
     }
-    if (datos.categoria !== null) {
-        if (/copa/i.test(datos.categoria)) { datos.competicion = 'Copa'; }
-        if (/amistoso/i.test(datos.categoria)) { datos.competicion = 'Amistoso'; }
-        if (/torneo/i.test(datos.categoria)) { datos.competicion = 'Torneo'; }
-        if (/play.?off|promoci/i.test(datos.categoria)) { datos.competicion = 'Play-off'; }
-    }
+    var tipo = (competicion || '') + ' ' + (datos.categoria || '');
+    if (/copa/i.test(tipo)) { datos.competicion = 'Copa'; }
+    if (/torneo/i.test(tipo)) { datos.competicion = 'Torneo'; }
+    if (/play.?off|promoci/i.test(tipo)) { datos.competicion = 'Play-off'; }
+    if (/amistoso/i.test(tipo)) { datos.competicion = 'Amistoso'; }
 
     var campo = actaEtiqueta(lineas, /^(Estadio|Campo( de juego)?|Terreno de juego|Instalaci[oó]n)/i);
     var ciudad = actaEtiqueta(lineas, /^(Ciudad|Localidad|Poblaci[oó]n)/i);

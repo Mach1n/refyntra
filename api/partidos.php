@@ -4,7 +4,7 @@
  *   GET  partidos.php?accion=listar                  -> todos mis partidos
  *   GET  partidos.php?accion=ver&id=5                -> un partido con sus incidencias
  *   POST partidos.php?accion=guardar                 -> nuevo o editar (si llega id). Uno nuevo puede traer
- *                                                       incidencias: [{tipo, minuto, acierto}, ...]
+ *                                                       incidencias: [{tipo, minuto, acierto, descripcion}, ...]
  *   POST partidos.php?accion=borrar                  -> {id}
  *   GET  partidos.php?accion=decisiones              -> todas mis incidencias (para analizar los aciertos)
  *   POST partidos.php?accion=guardar_incidencia      -> {id_partido, minuto, id_tipo, descripcion, acierto}
@@ -30,7 +30,7 @@ function recontarIncidencias($idPartido)
               WHERE id_partido = ? AND contar_incidencias = 1", ['Amarilla', 'Roja', 'Penalti', $idPartido]);
 }
 
-// Comprueba las incidencias que llegan con un partido nuevo: [{tipo, minuto, acierto}, ...]
+// Comprueba las incidencias que llegan con un partido nuevo: [{tipo, minuto, acierto, descripcion}, ...]
 function leerIncidencias($lista, &$errores)
 {
     if (!is_array($lista) || count($lista) > 60) {
@@ -41,12 +41,18 @@ function leerIncidencias($lista, &$errores)
     foreach ($lista as $i) {
         $tipo = is_array($i) ? ($i['tipo'] ?? '') : '';
         $minuto = is_array($i) ? ($i['minuto'] ?? '') : '';
+        $descripcion = is_array($i) ? ($i['descripcion'] ?? '') : '';
+        if (!is_string($descripcion) || mb_strlen(trim($descripcion)) > 255) {
+            $errores['incidencias'] = 'Revisa las tarjetas: el motivo no puede superar 255 caracteres.';
+            return [];
+        }
         $idTipo = is_string($tipo) ? valor('SELECT id_tipo FROM tipos_incidencia WHERE nombre = ?', [$tipo]) : false;
         if ($idTipo === false || !is_numeric($minuto) || $minuto < 0 || $minuto > 130) {
             $errores['incidencias'] = 'Revisa las tarjetas: el minuto va de 0 a 130.';
             return [];
         }
-        $correctas[] = ['id_tipo' => $idTipo, 'minuto' => (int) $minuto, 'acierto' => leerAcierto($i['acierto'] ?? '')];
+        $correctas[] = ['id_tipo' => $idTipo, 'minuto' => (int) $minuto, 'acierto' => leerAcierto($i['acierto'] ?? ''),
+                        'descripcion' => trim($descripcion) == '' ? null : trim($descripcion)];
     }
     return $correctas;
 }
@@ -223,8 +229,8 @@ if ($accion == 'guardar') {
         } else {
             $id = (int) $db->lastInsertId();
             foreach ($incidencias as $i) {
-                consulta('INSERT INTO incidencias (id_partido, id_tipo, minuto, acierto) VALUES (?, ?, ?, ?)',
-                    [$id, $i['id_tipo'], $i['minuto'], $i['acierto']]);
+                consulta('INSERT INTO incidencias (id_partido, id_tipo, minuto, descripcion, acierto) VALUES (?, ?, ?, ?, ?)',
+                    [$id, $i['id_tipo'], $i['minuto'], $i['descripcion'], $i['acierto']]);
             }
         }
         $db->commit();

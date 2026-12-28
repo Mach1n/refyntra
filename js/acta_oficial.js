@@ -12,6 +12,7 @@ function actaEsOficial(lineas) {
 function actaInterpretarOficial(lineas, ancho) {
     var datos = actaDatosVacios();
     actaDatosGenerales(lineas, ancho, datos);
+    actaFechaYLugar(lineas, datos);
 
     // Equipos: 'Equipo C.D. ROBLEDA "B"', una vez en cada columna
     var goles = actaApartado(lineas, /^GOLES MARCADOS/i, ancho);
@@ -37,7 +38,8 @@ function actaInterpretarOficial(lineas, ancho) {
             datos[paraLocal ? 'goles_local' : 'goles_visitante']++;
             if (/penal/i.test(fila.detalle)) {
                 datos.tarjetas.push({
-                    tipo: 'Penalti', minuto: fila.minuto, duda: false, lectura: fila.lectura, origen: fila.origen
+                    tipo: 'Penalti', minuto: fila.minuto, duda: false,
+                    lectura: fila.lectura, origen: fila.origen, local: fila.local
                 });
             }
         });
@@ -45,7 +47,7 @@ function actaInterpretarOficial(lineas, ancho) {
         var palabrasGol = goles.lineas.filter(function (linea) {
             return /(^|\s)gol(\s|$)/i.test(linea.texto);
         }).length;
-        var resultado = actaResultado(lineas);
+        var resultado = actaResultadoFinal(lineas);
         if (filasDeGoles.length === 0 || palabrasGol !== filasDeGoles.length
                 || (resultado !== null && (resultado[0] !== datos.goles_local || resultado[1] !== datos.goles_visitante))) {
             datos.dudas.push('goles_local', 'goles_visitante');
@@ -59,11 +61,111 @@ function actaInterpretarOficial(lineas, ancho) {
             minuto: fila.minuto,
             lectura: fila.lectura,
             origen: fila.origen,
+            local: fila.local,
             // Una segunda amarilla sale como roja: que lo mire el usuario
             duda: fila.minuto === null || !/amarilla|roja/i.test(fila.detalle) || (esRoja && /amarilla/i.test(fila.detalle))
         });
     });
+    datos.motivos = actaMotivos(lineas);
     return datos;
+}
+
+// "ACTA del partido celebrado el 19 de diciembre de 2026, en Arzúa"
+function actaFechaYLugar(lineas, datos) {
+    var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+                 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var inicio = actaTitulos(lineas, /partido celebrado/i)[0];
+    if (inicio) {
+        // En el PDF esa frase viene partida en trozos: los juntamos
+        var frase = lineas.filter(function (linea) {
+            return linea.x0 >= inicio.x0 && Math.abs(linea.y1 - inicio.y1) < (inicio.y1 - inicio.y0) * 0.6;
+        }).sort(function (a, b) {
+            return a.x0 - b.x0;
+        }).map(function (linea) {
+            return linea.texto;
+        }).join(' ');
+        var partes = frase.match(/(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(20\d{2})(?:\s*,?\s*en\s+(.+))?/i);
+        var mes = partes ? meses.indexOf(partes[2].toLowerCase()) + 1 : 0;
+        if (mes > 0) {
+            datos.fecha = partes[3] + '-' + ('0' + mes).slice(-2) + '-' + ('0' + partes[1]).slice(-2);
+        }
+        if (partes && partes[4] && datos.campo !== null && datos.campo.toLowerCase().indexOf(partes[4].trim().toLowerCase()) === -1) {
+            datos.campo = (datos.campo + ', ' + partes[4].trim()).slice(0, 100);
+        }
+    }
+    if (datos.fecha === null) {
+        // Como último recurso, el día en que se cerró el acta. Casi siempre es el mismo.
+        var cierre = actaTitulos(lineas, /fecha cierre/i)[0];
+        datos.fecha = cierre ? actaFecha(cierre.texto) : null;
+        if (datos.fecha !== null) {
+            datos.dudas.push('fecha');
+        }
+    }
+}
+
+// Lo que el árbitro escribió en "INCIDENCIAS" sobre cada tarjeta:
+//   "- C.D. ROBLEDA : En el minuto 34 el jugador (5) ... fue amonestado por el siguiente motivo: ..."
+// Devuelve [{ equipo, minuto, roja, motivo }]. Nos quedamos solo con el motivo, sin el nombre.
+function actaMotivos(lineas) {
+    var titulo = actaTitulos(lineas, /^INCIDENCIAS$/i)[0];
+    if (!titulo) {
+        return [];
+    }
+    var texto = '';
+    var terminado = false;
+    lineas.filter(function (linea) {
+        return linea.y0 > titulo.y0 && !/^P[áa]gina\s*:|fecha cierre/i.test(linea.texto);
+    }).sort(function (a, b) {
+        return Math.abs(a.y1 - b.y1) < (a.y1 - a.y0) * 0.5 ? a.x0 - b.x0 : a.y1 - b.y1;
+    }).forEach(function (linea) {
+        // Los del apartado 2 son del cuerpo técnico: no salen en la lista de tarjetas
+        terminado = terminado || /^2\s*\.\s*-/.test(linea.texto);
+        if (terminado) {
+            return;
+        }
+        // Cada tarjeta empieza por un guion, y cada subapartado por una letra
+        var nueva = /^[-–—]\s*\S/.test(linea.texto) || /^([A-C]|\d)\s*\.\s*-/.test(linea.texto);
+        texto += (nueva ? '\n' : ' ') + linea.texto;
+    });
+    var motivos = [];
+    texto.split('\n').forEach(function (parrafo) {
+        var partes = parrafo.match(/^[-–—]\s*(.+?)\s*:\s*En el minuto\s+(\d{1,3})(.*)$/i);
+        var motivo = partes ? partes[3].match(/motivo\s*:\s*(.+)$/i) || partes[3].match(/expulsad[oa]\s+(por\s+.+)$/i) : null;
+        if (motivo) {
+            motivos.push({
+                equipo: actaNombre(partes[1]),
+                minuto: Number(partes[2]),
+                roja: /expulsad/i.test(partes[3]),
+                motivo: actaSinNombres(motivo[1]).slice(0, 255)
+            });
+        }
+    });
+    return motivos;
+}
+
+// Quita del motivo los nombres escritos como en el acta: "PEREZ MODELO, ELOY" -> "un jugador"
+function actaSinNombres(texto) {
+    var limpio = texto.replace(/[A-ZÁÉÍÓÚÜÑ'-]{2,}(?:\s+[A-ZÁÉÍÓÚÜÑ'-]{2,})*\s*,\s*[A-ZÁÉÍÓÚÜÑ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]+(?:\s+[A-ZÁÉÍÓÚÜÑ]{2,})*/g, 'un jugador')
+        .replace(/\s+/g, ' ').trim();
+    return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
+// Pone a cada tarjeta su motivo: mismo minuto, mismo color y, si se puede, mismo equipo
+function actaPonerMotivos(datos) {
+    var libres = datos.motivos.slice();
+    datos.tarjetas.forEach(function (tarjeta) {
+        var equipo = tarjeta.local ? datos.equipo_local : datos.equipo_visitante;
+        var elegido = -1;
+        libres.forEach(function (motivo, posicion) {
+            var encaja = tarjeta.tipo !== 'Penalti' && motivo.minuto === tarjeta.minuto && motivo.roja === (tarjeta.tipo === 'Roja');
+            if (encaja && (elegido === -1 || motivo.equipo === equipo)) {
+                elegido = posicion;
+            }
+        });
+        if (elegido !== -1) {
+            tarjeta.descripcion = libres.splice(elegido, 1)[0].motivo;
+        }
+    });
 }
 
 // Las líneas que hay entre un título y el siguiente. "local" dice si están en la columna izquierda.
@@ -157,13 +259,30 @@ function actaRepasarOficial(datos) {
         });
     });
     return pasos.then(function () {
+        actaPonerMotivos(datos);     // ahora que los minutos ya son seguros
         return datos;
     });
 }
 
-// "Resultado: 1 - 4" en alguna página -> [1, 4]. null si no está.
-function actaResultado(lineas) {
-    var texto = actaEtiqueta(lineas, /^Resultado( final)?/i);
-    var marcador = texto === null ? null : texto.match(/(\d{1,2})\s*[-–—]\s*(\d{1,2})/);
-    return marcador ? [Number(marcador[1]), Number(marcador[2])] : null;
+// El resultado de la primera página, para compararlo con los goles. Debajo de "FINAL" hay una fila
+// por equipo, primero el local: "UNO ( 1 )" y "CUATRO ( 4 )" -> [1, 4]. null si no está.
+function actaResultadoFinal(lineas) {
+    var titulo = actaTitulos(lineas, /^FINAL$/)[0];
+    if (!titulo) {
+        return null;
+    }
+    var alto = titulo.y1 - titulo.y0;
+    var goles = [];
+    lineas.filter(function (linea) {
+        return linea.y0 > titulo.y1 && linea.y0 < titulo.y1 + alto * 8 && linea.x0 >= titulo.x0 - alto
+            && linea.x0 < titulo.x0 + alto * 11;
+    }).sort(function (a, b) {
+        return a.y0 - b.y0;
+    }).forEach(function (linea) {
+        var numero = linea.texto.match(/\(\s*(\d{1,2})(?!\d)/);
+        if (numero) {
+            goles.push(Number(numero[1]));
+        }
+    });
+    return goles.length === 2 ? goles : null;
 }

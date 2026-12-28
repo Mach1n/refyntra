@@ -339,6 +339,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .tarjetas-acta legend { padding: 0 .4rem; font-weight: 600; color: var(--titulo); }
 .fila-tarjeta { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: start; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--borde); }
 .fila-tarjeta .btn { align-self: end; }
+.fila-tarjeta .motivo { grid-column: 1 / -1; order: 1; }
 
 .lista-incidencias { list-style: none; padding: 0; margin: 0; }
 .lista-incidencias li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--borde); }

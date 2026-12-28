@@ -431,7 +431,7 @@ describe('Incidencias', () => {
 
 describe('Partidos rellenados con el acta', () => {
     const TARJETAS = [
-        { tipo: 'Amarilla', minuto: '16', acierto: '1' },
+        { tipo: 'Amarilla', minuto: '16', acierto: '1', descripcion: ' Sujetar a un adversario ' },
         { tipo: 'Amarilla', minuto: '34', acierto: '' },
         { tipo: 'Roja', minuto: '88', acierto: '0' },
     ];
@@ -443,14 +443,15 @@ describe('Partidos rellenados con el acta', () => {
         assert.equal(Number(partido.amarillas), 2);
         assert.equal(Number(partido.rojas), 1);
         assert.deepEqual(
-            incidencias.map((i) => [i.tipo, Number(i.minuto), i.acierto === null ? null : Number(i.acierto)]),
-            [['Amarilla', 16, 1], ['Amarilla', 34, null], ['Roja', 88, 0]],
+            incidencias.map((i) => [i.tipo, Number(i.minuto), i.acierto === null ? null : Number(i.acierto), i.descripcion]),
+            [['Amarilla', 16, 1, 'Sujetar a un adversario'], ['Amarilla', 34, null, null], ['Roja', 88, 0, null]],
         );
     });
 
     test('si una tarjeta no vale, no se guarda nada', async () => {
         const arbitro = await nuevoArbitro();
-        const malas = [{ tipo: 'Amarilla', minuto: '' }, { tipo: 'Amarilla', minuto: 131 }, { tipo: 'Verde', minuto: 5 }, 'texto', { tipo: ['Roja'], minuto: 5 }];
+        const malas = [{ tipo: 'Amarilla', minuto: '' }, { tipo: 'Amarilla', minuto: 131 }, { tipo: 'Verde', minuto: 5 }, 'texto', { tipo: ['Roja'], minuto: 5 },
+            { tipo: 'Roja', minuto: 5, descripcion: 'x'.repeat(256) }, { tipo: 'Roja', minuto: 5, descripcion: ['x'] }];
         for (const mala of malas) {
             const respuesta = await arbitro.enviar('partidos', 'guardar', { ...PARTIDO, incidencias: [TARJETAS[0], mala] });
             assert.equal(respuesta.ok, false, JSON.stringify(mala));
