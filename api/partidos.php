@@ -3,7 +3,8 @@
  * API del diario de partidos:
  *   GET  partidos.php?accion=listar                  -> todos mis partidos
  *   GET  partidos.php?accion=ver&id=5                -> un partido con sus incidencias
- *   POST partidos.php?accion=guardar                 -> nuevo o editar (si llega id)
+ *   POST partidos.php?accion=guardar                 -> nuevo o editar (si llega id). Uno nuevo puede traer
+ *                                                       incidencias: [{tipo, minuto, acierto}, ...]
  *   POST partidos.php?accion=borrar                  -> {id}
  *   GET  partidos.php?accion=decisiones              -> todas mis incidencias (para analizar los aciertos)
  *   POST partidos.php?accion=guardar_incidencia      -> {id_partido, minuto, id_tipo, descripcion, acierto}
@@ -27,6 +28,39 @@ function recontarIncidencias($idPartido)
                 WHERE i.id_partido = partidos.id_partido AND t.nombre = ?)";
     consulta("UPDATE partidos SET amarillas = $cuenta, rojas = $cuenta, penaltis = $cuenta
               WHERE id_partido = ? AND contar_incidencias = 1", ['Amarilla', 'Roja', 'Penalti', $idPartido]);
+}
+
+// Comprueba las incidencias que llegan con un partido nuevo: [{tipo, minuto, acierto}, ...]
+function leerIncidencias($lista, &$errores)
+{
+    if (!is_array($lista) || count($lista) > 60) {
+        $errores['incidencias'] = 'Las tarjetas no son válidas.';
+        return [];
+    }
+    $correctas = [];
+    foreach ($lista as $i) {
+        $tipo = is_array($i) ? ($i['tipo'] ?? '') : '';
+        $minuto = is_array($i) ? ($i['minuto'] ?? '') : '';
+        $idTipo = is_string($tipo) ? valor('SELECT id_tipo FROM tipos_incidencia WHERE nombre = ?', [$tipo]) : false;
+        if ($idTipo === false || !is_numeric($minuto) || $minuto < 0 || $minuto > 130) {
+            $errores['incidencias'] = 'Revisa las tarjetas: el minuto va de 0 a 130.';
+            return [];
+        }
+        $correctas[] = ['id_tipo' => $idTipo, 'minuto' => (int) $minuto, 'acierto' => leerAcierto($i['acierto'] ?? '')];
+    }
+    return $correctas;
+}
+
+// Valoración de una decisión: "1" acertada, "0" mejorable, "" sin valorar
+function leerAcierto($valor)
+{
+    if ($valor === '1') {
+        return 1;
+    }
+    if ($valor === '0') {
+        return 0;
+    }
+    return null;
 }
 
 // ---------- Listar ----------
@@ -153,6 +187,11 @@ if ($accion == 'guardar') {
     if ($notas == '') {
         $notas = null;
     }
+    // Un partido nuevo puede traer ya sus incidencias (las tarjetas leídas del acta)
+    $incidencias = [];
+    if ($id == 0) {
+        $incidencias = leerIncidencias($datos['incidencias'] ?? [], $errores);
+    }
 
     if (count($errores) > 0) {
         responderError('Revisa los campos marcados.', 422, $errores);
@@ -175,6 +214,7 @@ if ($accion == 'guardar') {
         if ($claveEnvio !== null) {
             $ignorar = 'IGNORE';
         }
+        $db->beginTransaction();   // o se guarda el partido con todas sus incidencias, o nada
         $sentencia = consulta("INSERT $ignorar INTO partidos (fecha, competicion, categoria, equipo_local, equipo_visitante, campo, rol_arbitral,
                   goles_local, goles_visitante, amarillas, rojas, penaltis, contar_incidencias, autoevaluacion, notas, clave_envio, id_usuario)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", $valores);
@@ -182,7 +222,12 @@ if ($accion == 'guardar') {
             $id = (int) valor('SELECT id_partido FROM partidos WHERE id_usuario = ? AND clave_envio = ?', [$idUsuario, $claveEnvio]);
         } else {
             $id = (int) $db->lastInsertId();
+            foreach ($incidencias as $i) {
+                consulta('INSERT INTO incidencias (id_partido, id_tipo, minuto, acierto) VALUES (?, ?, ?, ?)',
+                    [$id, $i['id_tipo'], $i['minuto'], $i['acierto']]);
+            }
         }
+        $db->commit();
     }
     recontarIncidencias($id);
     responder(['ok' => true, 'id' => $id]);
@@ -227,14 +272,7 @@ if ($accion == 'guardar_incidencia') {
     if ($descripcion == '') {
         $descripcion = null;
     }
-    // Valoración: "1" acertada, "0" mejorable, "" sin valorar
-    $acierto = null;
-    if (($datos['acierto'] ?? '') === '1') {
-        $acierto = 1;
-    }
-    if (($datos['acierto'] ?? '') === '0') {
-        $acierto = 0;
-    }
+    $acierto = leerAcierto($datos['acierto'] ?? '');
 
     if (count($errores) > 0) {
         responderError('Revisa los campos marcados.', 422, $errores);

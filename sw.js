@@ -7,7 +7,7 @@
  *
  * Si cambias algún archivo, sube el número de VERSION para que se renueve la copia.
  */
-var VERSION = 'refyntra-v10';
+var VERSION = 'refyntra-v11';
 
 var ARCHIVOS = [
     './',
@@ -15,10 +15,10 @@ var ARCHIVOS = [
     'manifest.webmanifest',
     'css/estilos.css',
     'js/api.js', 'js/sinconexion.js', 'js/comun.js', 'js/plantillas.js', 'js/validacion.js', 'js/marcas.js',
-    'js/consejos.js', 'js/decisiones.js', 'js/graficas.js', 'js/instalar.js', 'js/fondo.js', 'js/rutas.js',
+    'js/consejos.js', 'js/decisiones.js', 'js/graficas.js', 'js/instalar.js', 'js/fondo.js', 'js/acta.js', 'js/rutas.js',
     'js/paginas/portada.js', 'js/paginas/login.js', 'js/paginas/registro.js',
     'js/paginas/recuperar.js', 'js/paginas/nueva_clave.js', 'js/paginas/privacidad.js',
-    'js/paginas/panel.js', 'js/paginas/partidos.js', 'js/paginas/partido.js', 'js/paginas/partido_form.js',
+    'js/paginas/panel.js', 'js/paginas/partidos.js', 'js/paginas/partido.js', 'js/paginas/partido_acta.js', 'js/paginas/partido_form.js',
     'js/paginas/estadisticas.js', 'js/paginas/informe.js', 'js/paginas/test.js', 'js/paginas/test_resultado.js',
     'js/paginas/test_historial.js', 'js/paginas/fisico.js', 'js/paginas/marca_form.js',
     'js/paginas/entrenamientos.js', 'js/paginas/comparativa.js', 'js/paginas/minimos.js', 'js/paginas/perfil.js',

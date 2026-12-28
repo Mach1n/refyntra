@@ -429,6 +429,47 @@ describe('Incidencias', () => {
 });
 
 
+describe('Partidos rellenados con el acta', () => {
+    const TARJETAS = [
+        { tipo: 'Amarilla', minuto: '16', acierto: '1' },
+        { tipo: 'Amarilla', minuto: '34', acierto: '' },
+        { tipo: 'Roja', minuto: '88', acierto: '0' },
+    ];
+
+    test('las tarjetas se guardan como incidencias y se cuentan solas', async () => {
+        const arbitro = await nuevoArbitro();
+        const id = await crearPartido(arbitro, { contar_incidencias: true, incidencias: TARJETAS });
+        const { partido, incidencias } = await arbitro.leer('partidos', `ver&id=${id}`);
+        assert.equal(Number(partido.amarillas), 2);
+        assert.equal(Number(partido.rojas), 1);
+        assert.deepEqual(
+            incidencias.map((i) => [i.tipo, Number(i.minuto), i.acierto === null ? null : Number(i.acierto)]),
+            [['Amarilla', 16, 1], ['Amarilla', 34, null], ['Roja', 88, 0]],
+        );
+    });
+
+    test('si una tarjeta no vale, no se guarda nada', async () => {
+        const arbitro = await nuevoArbitro();
+        const malas = [{ tipo: 'Amarilla', minuto: '' }, { tipo: 'Amarilla', minuto: 131 }, { tipo: 'Verde', minuto: 5 }, 'texto', { tipo: ['Roja'], minuto: 5 }];
+        for (const mala of malas) {
+            const respuesta = await arbitro.enviar('partidos', 'guardar', { ...PARTIDO, incidencias: [TARJETAS[0], mala] });
+            assert.equal(respuesta.ok, false, JSON.stringify(mala));
+            assert.ok(respuesta.errores.incidencias);
+        }
+        assert.equal((await arbitro.leer('partidos', 'listar')).partidos.length, 0);
+    });
+
+    test('enviarlo dos veces no repite las tarjetas, y al editar no se añaden otra vez', async () => {
+        const arbitro = await nuevoArbitro();
+        const datos = { clave_envio: 'a'.repeat(32), contar_incidencias: true, incidencias: TARJETAS };
+        const id = await crearPartido(arbitro, datos);
+        assert.equal(await crearPartido(arbitro, datos), id);
+        await crearPartido(arbitro, { id, contar_incidencias: true, incidencias: TARJETAS });
+        assert.equal((await arbitro.leer('partidos', `ver&id=${id}`)).incidencias.length, 3);
+    });
+});
+
+
 describe('Partidos apuntados sin conexión', () => {
     const clave = 'a1'.repeat(16);
 

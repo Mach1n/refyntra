@@ -323,6 +323,20 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .aviso-minimo.no { background: var(--suave-coral); color: var(--coral-osc); border-color: var(--coral-osc); }
 
 /* Incidencias de un partido */
+/* Rellenar el partido con la captura del acta */
+.caja-acta { max-width: 760px; margin-bottom: 1rem; }
+.caja-acta .pequeno { margin: .75rem 0 0; }
+.caja-acta input:focus-visible + .btn { outline: 3px solid var(--lavanda-osc); outline-offset: 2px; }
+.caja-acta progress { display: block; width: 100%; height: 8px; margin-top: 1rem; accent-color: var(--lavanda-osc); }
+.caja-acta .aviso { margin: 1rem 0 0; }
+.caja-acta img { display: block; border: 1px solid var(--linea); border-radius: var(--radio-peq); }
+.dudoso { border-color: var(--coral-osc) !important; }
+.nota-duda { color: var(--coral-osc); font-size: .9rem; font-weight: 600; }
+.tarjetas-acta { min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--linea); border-radius: var(--radio-peq); }
+.tarjetas-acta legend { padding: 0 .4rem; font-weight: 600; color: var(--titulo); }
+.fila-tarjeta { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: start; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--borde); }
+.fila-tarjeta .btn { align-self: end; }
+
 .lista-incidencias { list-style: none; padding: 0; margin: 0; }
 .lista-incidencias li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--borde); }
 .etiqueta-tipo { display: inline-block; padding: 0 .5rem; border-radius: 6px; background: var(--suave-lavanda); color: var(--lavanda-osc); font-size: .85rem; font-weight: 700; }
@@ -566,6 +580,8 @@ fieldset { border: 0; padding: 0; margin: 0; }
     .cifra:last-child:nth-child(odd) { grid-column: auto; }
     .fila-campos { grid-template-columns: 1fr 1fr; }
     .fila-campos.tres { grid-template-columns: 1fr 1fr 1fr; }
+    .fila-tarjeta { grid-template-columns: 1fr 1fr 1fr auto; }
+    .fila-tarjeta .btn { align-self: start; margin-top: 2rem; }
     .decisiones-columnas, .informe-columnas { grid-template-columns: 1fr 1fr; }
     .informe { padding: 2rem; }
     .informe-cifras { grid-template-columns: repeat(4, 1fr); }

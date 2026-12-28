@@ -38,6 +38,7 @@ node --test pruebas/api.test.mjs
 - La API se llama con `llamarApi()` (o con `pedir()`, si hay que seguir aunque el usuario cambie de pantalla) y contesta con `responder()` o `responderError()`.
 - **Si cambia la base de datos**, actualiza `sql/refyntra.sql` y `sql/refyntra_hosting.sql` (iguales, salvo `CREATE DATABASE` y `USE`) y crea además un `sql/actualizacion_*.sql` que se pueda aplicar a una base de datos con datos, sin borrar nada y sin fallar si se repite.
 - Los partidos nuevos pasan antes por `js/sinconexion.js`: si añades un campo al formulario, comprueba también que se guarda y se envía estando sin conexión.
+- `js/acta.js` lee la captura del acta en el propio dispositivo (Tesseract, desde jsDelivr). La imagen no se envía ni se guarda: tiene nombres de jugadores. No subas actas reales al repositorio; para probar, haz una con nombres inventados. Si un dato no está claro se deja vacío o se marca para revisar, nunca se inventa.
 - Los mínimos físicos salen de `minimos` en `fisico.php?accion=datos`, que ya mezcla los oficiales con los del usuario. No los calcules en otro sitio.
 - Guarda y compara las fechas con `date()` de PHP, no con `NOW()` de MySQL: el servidor de la base de datos puede estar en otra zona horaria.
 

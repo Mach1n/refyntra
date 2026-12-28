@@ -24,6 +24,7 @@ function paginaPartidoForm(usuario) {
             <p>Registra tu actuación y autoevalúate.</p>
         </div></div>
 
+        ${idEditar === null ? partidoActaCaja() : ''}
         <form id="form-partido" class="formulario tarjeta" novalidate>
             <div class="fila-campos tres">
                 <div class="campo">
@@ -113,6 +114,7 @@ function paginaPartidoForm(usuario) {
                     <input type="number" id="penaltis" name="penaltis" value="0" min="0" max="99" inputmode="numeric">
                 </div>
             </div>
+            ${idEditar === null ? partidoActaTarjetas() : ''}
             <div class="campo">
                 <label for="autoevaluacion">Autoevaluación (1 a 10)</label>
                 <div class="rango">
@@ -135,12 +137,18 @@ function paginaPartidoForm(usuario) {
     document.getElementById('fecha').max = fechaHoy();
 
     document.getElementById('contar_incidencias').addEventListener('change', partidoFormTarjetas);
+    if (idEditar === null) {
+        partidoActaPreparar();
+    }
 
     var pendiente = buscarPendiente(partidoFormClave);
     if (idEditar !== null) {
         partidoFormRellenar(idEditar);
     } else if (pendiente !== null) {
         partidoFormPoner(pendiente.datos);
+        if (pendiente.datos.incidencias) {
+            partidoActaPonerTarjetas(pendiente.datos.incidencias);
+        }
         if (pendiente.error !== null) {
             mostrarAviso('error', 'No se pudo enviar: ' + pendiente.error);
         }
@@ -213,6 +221,7 @@ function partidoFormGuardar(evento) {
         // Primero lo guardamos en el dispositivo. Así no se pierde aunque se corte la conexión
         // o se cierre la aplicación a mitad.
         datos.clave_envio = partidoFormClave;
+        datos.incidencias = partidoActaLeerTarjetas();
         claveEnFormulario = partidoFormClave;
         guardadoAqui = guardarPendiente(partidoFormUsuario, datos);
     }
@@ -228,7 +237,9 @@ function partidoFormGuardar(evento) {
             if (idEditar !== null) {
                 guardarAvisoParaDespues('ok', 'Partido actualizado.');
             } else {
-                guardarAvisoParaDespues('ok', 'Partido guardado. Ya puedes añadir incidencias.');
+                guardarAvisoParaDespues('ok', datos.incidencias.length > 0
+                    ? 'Partido guardado con ' + contar(datos.incidencias.length, 'tarjeta', 'tarjetas') + '. Puedes añadir más incidencias.'
+                    : 'Partido guardado. Ya puedes añadir incidencias.');
             }
             irA('partido?id=' + respuesta.id);
             return;
