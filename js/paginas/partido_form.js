@@ -238,7 +238,7 @@ function partidoFormGuardar(evento) {
                 guardarAvisoParaDespues('ok', 'Partido actualizado.');
             } else {
                 guardarAvisoParaDespues('ok', datos.incidencias.length > 0
-                    ? 'Partido guardado con ' + contar(datos.incidencias.length, 'tarjeta', 'tarjetas') + '. Puedes añadir más incidencias.'
+                    ? 'Partido guardado con ' + partidoActaResumen(datos.incidencias) + '. Puedes añadir más incidencias.'
                     : 'Partido guardado. Ya puedes añadir incidencias.');
             }
             irA('partido?id=' + respuesta.id);

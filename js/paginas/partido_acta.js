@@ -1,26 +1,27 @@
 /*
- * Parte del formulario de nuevo partido: rellenarlo con la captura del acta.
+ * Parte del formulario de nuevo partido: rellenarlo con el acta (una captura o el PDF).
  *
- * js/acta.js lee la imagen. Aquí se ponen los datos en el formulario, se marcan los que conviene
+ * js/acta.js lee el acta. Aquí se ponen los datos en el formulario, se marcan los que conviene
  * revisar y se enseñan las tarjetas en una lista que se puede corregir antes de guardar.
  */
 var partidoActaNumero = 0;    // para que cada fila de tarjeta tenga ids distintos
-var partidoActaImagen = null; // dirección de la captura que se está enseñando
+var partidoActaEnlaces = [];  // direcciones de los archivos que se están enseñando
+var partidoActaPuestos = {};  // campo -> valor que puso la última acta leída
 
 // Lo que se ve encima del formulario
 function partidoActaCaja() {
     return `
         <section class="tarjeta caja-acta" aria-labelledby="t-acta">
             <h2 id="t-acta">Rellenar con el acta</h2>
-            <p>Sube una captura de la ficha del partido cuando el acta esté cerrada. Rellenamos lo que se pueda leer y tú lo revisas antes de guardar.</p>
-            <input type="file" id="archivo-acta" class="solo-lectores" accept="image/*" aria-describedby="acta-ayuda">
-            <label class="btn btn-secundario" for="archivo-acta" id="boton-acta">Elegir captura</label>
-            <p class="apagado pequeno" id="acta-ayuda">La imagen no sale de tu dispositivo ni se guarda. En el ordenador también puedes pegarla con Ctrl + V.</p>
+            <p>Sube el PDF del acta cerrada o una captura. Rellenamos lo que se pueda leer y tú lo revisas antes de guardar.</p>
+            <input type="file" id="archivo-acta" class="solo-lectores" accept="application/pdf,image/*" multiple aria-describedby="acta-ayuda">
+            <label class="btn btn-secundario" for="archivo-acta" id="boton-acta">Elegir PDF o captura</label>
+            <p class="apagado pequeno" id="acta-ayuda">Con el PDF sale más exacto. Si son varias capturas, elígelas juntas; en el ordenador también puedes pegar una con Ctrl + V. El acta no sale de tu dispositivo ni se guarda.</p>
             <progress id="avance-acta" max="100" value="0" aria-label="Leyendo el acta" hidden></progress>
             <div id="estado-acta" role="status"></div>
             <details class="datos" id="vista-acta" hidden>
-                <summary>Ver la captura para comparar</summary>
-                <a id="enlace-acta" target="_blank"><img id="imagen-acta" alt="Captura del acta"></a>
+                <summary>Ver el acta para comparar</summary>
+                <div id="paginas-acta"></div>
             </details>
         </section>`;
 }
@@ -29,7 +30,7 @@ function partidoActaCaja() {
 function partidoActaTarjetas() {
     return `
         <fieldset class="tarjetas-acta" id="tarjetas-acta" hidden>
-            <legend>Tarjetas</legend>
+            <legend>Tarjetas y penaltis</legend>
             <p class="apagado pequeno">Se guardan como incidencias del partido. Si las valoras, cuentan en el análisis de tus decisiones.</p>
             <div id="lista-tarjetas"></div>
             <button type="button" class="btn btn-secundario btn-pequeno" id="boton-tarjeta">Añadir tarjeta</button>
@@ -37,9 +38,10 @@ function partidoActaTarjetas() {
 }
 
 function partidoActaPreparar() {
+    partidoActaPuestos = {};
     document.getElementById('archivo-acta').addEventListener('change', function () {
         if (this.files.length > 0) {
-            partidoActaLeer(this.files[0]);
+            partidoActaLeer(Array.prototype.slice.call(this.files));
         }
         this.value = '';      // para poder elegir otra vez el mismo archivo
     });
@@ -55,13 +57,13 @@ document.addEventListener('paste', function (evento) {
         return;
     }
     var archivos = evento.clipboardData.files;
-    if (archivos.length > 0 && archivos[0].type.indexOf('image/') === 0) {
+    if (archivos.length > 0 && (archivos[0].type.indexOf('image/') === 0 || actaEsPdf(archivos[0]))) {
         evento.preventDefault();
-        partidoActaLeer(archivos[0]);
+        partidoActaLeer(Array.prototype.slice.call(archivos));
     }
 });
 
-function partidoActaLeer(archivo) {
+function partidoActaLeer(archivos) {
     var pantalla = numeroDePantalla;
     var boton = document.getElementById('boton-acta');
     var avance = document.getElementById('avance-acta');
@@ -74,18 +76,18 @@ function partidoActaLeer(archivo) {
     partidoActaEstado('info', 'Leyendo el acta. La primera vez tarda un poco más, porque se descarga el lector.');
 
     function terminar() {
-        boton.textContent = 'Elegir otra captura';
+        boton.textContent = 'Elegir otra acta';
         avance.hidden = true;
     }
 
-    leerActa(archivo, function (porcentaje) {
+    leerActa(archivos, function (porcentaje) {
         avance.value = porcentaje;
     }).then(function (datos) {
         if (pantalla !== numeroDePantalla) {
             return;           // el usuario ya se ha ido a otra pantalla
         }
         terminar();
-        partidoActaVerImagen(archivo);
+        partidoActaVer(archivos, datos.paginas);
         partidoActaRellenar(datos);
     }).catch(function (error) {
         if (pantalla !== numeroDePantalla) {
@@ -93,7 +95,9 @@ function partidoActaLeer(archivo) {
         }
         terminar();
         if (error && error.message === 'imagen') {
-            partidoActaEstado('error', 'Ese archivo no se puede abrir como imagen. Prueba con una captura en PNG o JPG.');
+            partidoActaEstado('error', 'Ese archivo no se puede abrir. Prueba con el PDF del acta o con una captura en PNG o JPG.');
+        } else if (error && error.message === 'pdf') {
+            partidoActaEstado('error', 'No se ha podido abrir el PDF: puede estar dañado o tener contraseña. Prueba con una captura.');
         } else {
             partidoActaEstado('error', 'No se ha podido leer el acta. Hace falta conexión a Internet la primera vez. Inténtalo de nuevo o rellena el partido a mano.');
         }
@@ -106,14 +110,42 @@ function partidoActaEstado(tipo, texto) {
     caja.textContent = texto;
 }
 
-function partidoActaVerImagen(archivo) {
-    if (partidoActaImagen !== null) {
-        URL.revokeObjectURL(partidoActaImagen);
-    }
-    partidoActaImagen = URL.createObjectURL(archivo);
-    document.getElementById('imagen-acta').src = partidoActaImagen;
-    document.getElementById('enlace-acta').href = partidoActaImagen;
+// Enseña las páginas leídas, con un enlace al archivo original para verlo a tamaño completo
+function partidoActaVer(archivos, paginas) {
+    var caja = document.getElementById('paginas-acta');
+    partidoActaEnlaces.forEach(function (direccion) {
+        URL.revokeObjectURL(direccion);
+    });
+    partidoActaEnlaces = archivos.map(function (archivo) {
+        return URL.createObjectURL(archivo);
+    });
+    caja.innerHTML = '';
+    partidoActaEnlaces.forEach(function (direccion, posicion) {
+        var enlace = document.createElement('a');
+        enlace.href = direccion;
+        enlace.target = '_blank';
+        enlace.className = 'enlace-tarjeta';
+        enlace.textContent = archivos.length === 1 ? 'Abrir en grande' : 'Abrir en grande el archivo ' + (posicion + 1);
+        caja.appendChild(enlace);
+    });
+    paginas.forEach(function (lienzo, posicion) {
+        lienzo.setAttribute('role', 'img');
+        lienzo.setAttribute('aria-label', 'Página ' + (posicion + 1) + ' del acta');
+        caja.appendChild(lienzo);
+    });
     document.getElementById('vista-acta').hidden = false;
+}
+
+// "3 tarjetas", "2 tarjetas y 1 penalti"
+function partidoActaResumen(lista) {
+    var penaltis = lista.filter(function (elemento) {
+        return elemento.tipo === 'Penalti';
+    }).length;
+    var texto = contar(lista.length - penaltis, 'tarjeta', 'tarjetas');
+    if (penaltis > 0) {
+        texto += ' y ' + contar(penaltis, 'penalti', 'penaltis');
+    }
+    return texto;
 }
 
 // Pone en el formulario lo que se ha leído y dice qué falta
@@ -123,7 +155,7 @@ function partidoActaRellenar(datos) {
         goles_local: 'el marcador', competicion: 'la competición'
     };
     if (datos.goles_local === null && datos.fecha === null && datos.equipo_local === null && datos.tarjetas.length === 0) {
-        partidoActaEstado('error', 'No reconozco un acta en esa imagen. Prueba con una captura de la ficha completa o rellena el partido a mano.');
+        partidoActaEstado('error', 'No reconozco un acta en ese archivo. Prueba con el PDF, con una captura de la ficha completa o rellena el partido a mano.');
         return;
     }
 
@@ -135,8 +167,16 @@ function partidoActaRellenar(datos) {
         quitarError(campo);
         if (datos[nombre] !== null) {
             campo.value = datos[nombre];
-        } else if (nombres[nombre]) {
-            faltan.push(nombres[nombre]);
+            partidoActaPuestos[nombre] = campo.value;
+        } else {
+            // Si lo que hay lo puso otra acta, es de otro partido: fuera. Lo que escribió el usuario se queda.
+            if (partidoActaPuestos[nombre] === campo.value) {
+                campo.value = nombre === 'fecha' ? fechaHoy() : (campo.type === 'number' ? '0' : '');
+            }
+            delete partidoActaPuestos[nombre];
+            if (nombres[nombre]) {
+                faltan.push(nombres[nombre]);
+            }
         }
         if (datos.dudas.indexOf(nombre) !== -1 || (datos[nombre] === null && nombre !== 'categoria' && nombre !== 'campo')) {
             partidoActaMarcarDuda(campo);
@@ -148,13 +188,16 @@ function partidoActaRellenar(datos) {
     document.getElementById('contar_incidencias').checked = true;
     partidoFormTarjetas();
 
-    var texto = 'Formulario rellenado: ' + contar(datos.tarjetas.length, 'tarjeta', 'tarjetas');
+    var texto = 'Formulario rellenado: ';
     if (datos.goles_local !== null) {
-        texto += ' y resultado ' + datos.goles_local + '-' + datos.goles_visitante;
+        texto += 'resultado ' + datos.goles_local + '-' + datos.goles_visitante + ', ';
     }
-    texto += '. Compruébalo antes de guardar.';
+    texto += partidoActaResumen(datos.tarjetas) + '. Compruébalo antes de guardar.';
     if (faltan.length > 0) {
         texto += ' No he podido leer: ' + faltan.join(', ') + '.';
+        if (datos.paginas.length === 1) {
+            texto += ' Si está en otra página del acta, elígelas juntas.';
+        }
     }
     if (datos.letraPequena) {
         texto += ' La letra de la captura es muy pequeña: si la haces con la página más ampliada, saldrá mejor.';
@@ -206,10 +249,11 @@ function partidoActaFila(tarjeta) {
     fila.className = 'fila-tarjeta';
     fila.innerHTML = `
         <div class="campo">
-            <label for="tarjeta-tipo-${n}">Tarjeta</label>
+            <label for="tarjeta-tipo-${n}">Tipo</label>
             <select id="tarjeta-tipo-${n}" data-dato="tipo">
                 <option value="Amarilla">Amarilla</option>
                 <option value="Roja">Roja</option>
+                <option value="Penalti">Penalti</option>
             </select>
         </div>
         <div class="campo">
@@ -224,7 +268,7 @@ function partidoActaFila(tarjeta) {
                 <option value="0">Mejorable</option>
             </select>
         </div>
-        <button type="button" class="btn btn-peligro btn-pequeno">Quitar<span class="solo-lectores"> tarjeta</span></button>`;
+        <button type="button" class="btn btn-peligro btn-pequeno">Quitar<span class="solo-lectores"> esta línea</span></button>`;
     fila.querySelector('[data-dato="tipo"]').value = tarjeta.tipo;
     fila.querySelector('[data-dato="acierto"]').value = tarjeta.acierto || '';
     var minuto = fila.querySelector('[data-dato="minuto"]');
