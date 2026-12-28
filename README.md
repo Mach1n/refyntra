@@ -35,7 +35,7 @@ Las capturas usan los datos de ejemplo.
 
 | Parte | Tecnología |
 |---|---|
-| Interfaz | HTML, CSS y JavaScript sin framework, en una sola página; Chart.js para las gráficas |
+| Interfaz | HTML, CSS y JavaScript sin framework, en una sola página; Chart.js para las gráficas y Tesseract.js para leer el acta |
 | API | PHP 8 con PDO; contesta siempre en JSON |
 | Base de datos | MySQL / MariaDB, 19 tablas |
 | Pruebas | `node:test`, ejecutadas en GitHub Actions |
