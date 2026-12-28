@@ -39,6 +39,7 @@ $testsSemana = (int) valor('SELECT COUNT(*) FROM tests_realizados WHERE id_usuar
 if ($accion == 'historial') {
     $tests = filas('SELECT * FROM tests_realizados WHERE id_usuario = ? ORDER BY fecha DESC, id_test DESC', [$idUsuario]);
     responder(['ok' => true, 'tests' => $tests, 'testsSemana' => $testsSemana, 'limite' => $limite,
+               'totalPreguntas' => (int) valor('SELECT COUNT(*) FROM preguntas WHERE activa = 1'),
                'pendientesRepaso' => count(idsPendientesRepaso($idUsuario))]);
 }
 
@@ -62,7 +63,7 @@ if ($accion == 'resultado') {
     if ($test === null) {
         responderError('No se ha encontrado el test.', 404);
     }
-    $detalle = filas('SELECT r.correcta, p.enunciado, p.explicacion, t.numero_regla,
+    $detalle = filas('SELECT r.correcta, p.enunciado, p.explicacion, p.referencia, p.pagina, t.numero_regla,
                              elegida.texto AS elegida, buena.texto AS correcta_texto
                       FROM respuestas_test r
                       JOIN preguntas p ON p.id_pregunta = r.id_pregunta
@@ -130,6 +131,8 @@ if ($accion == 'empezar') {
             'enunciado'   => $p['enunciado'],
             'regla'       => 'Regla ' . $p['numero_regla'] . ': ' . $p['regla'],
             'explicacion' => $p['explicacion'],
+            'referencia'  => $p['referencia'],
+            'pagina'      => $p['pagina'],
             'opciones'    => $listaOpciones,
             'correcta'    => $idCorrecta,
         ];

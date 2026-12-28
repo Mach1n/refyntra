@@ -313,6 +313,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
     background: var(--noche); color: var(--crema); font-family: var(--fuente-titulos); font-size: 1.5rem; font-weight: 700;
 }
 .reloj.poco { background: var(--coral-osc); color: var(--superficie); }
+.cita-reglamento { display: flex; gap: .5rem; margin: .75rem 0 0; font-size: .95rem; color: var(--tinta); }
+.cita-reglamento .icono { flex: none; align-self: flex-start; margin-top: .1rem; }
+.correccion .cita-reglamento { margin: .4rem 0 0; }
 .correccion { padding: .8rem 0; border-bottom: 1px solid var(--borde); }
 .correccion h3 { font-size: 1.1rem; }
 .correccion p { margin: .2rem 0; }

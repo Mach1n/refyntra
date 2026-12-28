@@ -552,6 +552,30 @@ describe('Tests de reglamento', () => {
         assert.equal((await arbitro.enviar('tests', 'empezar', { num: 5 })).codigo, 403);
     });
 
+    test('cada pregunta dice en qué regla y página del reglamento está la respuesta', async () => {
+        const arbitro = await nuevoArbitro();
+        const { detalle } = await hacerTest(arbitro, fallar);
+        const todas = [...detalle];
+        for (let tema = 1; tema <= 17; tema++) {
+            const { preguntas } = await arbitro.enviar('tests', 'empezar', { num: 20, id_tema: tema });
+            assert.equal(preguntas.length, 20, `Regla ${tema}`);
+            todas.push(...preguntas);
+        }
+        for (const p of todas) {
+            assert.match(p.referencia, /^(Regla \d+|Protocolo|Pautas|Directrices)/, p.enunciado);
+            assert.ok(Number(p.pagina) >= 22 && Number(p.pagina) <= 271, p.enunciado);
+        }
+    });
+
+    test('las preguntas retiradas no salen en los tests nuevos', async () => {
+        const arbitro = await nuevoArbitro();
+        // La 65 (Regla 2) está retirada porque repetía otra. Esa regla tiene pocas: en 5 tests de 20 saldría
+        for (let i = 0; i < 5; i++) {
+            const { preguntas } = await arbitro.enviar('tests', 'empezar', { num: 20, id_tema: 2 });
+            assert.equal(preguntas.some((p) => p.id === 65), false);
+        }
+    });
+
     test('todas las preguntas activas tienen una sola respuesta correcta', async () => {
         const arbitro = await nuevoArbitro();
         // Si alguna tuviera cero o varias, esta tabla con clave única o la columna NOT NULL darían error

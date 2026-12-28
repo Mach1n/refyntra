@@ -13,10 +13,11 @@ Para probarla sin registrarte: `arbitro@refyntra.test` / `Demo1234!`. Es una cue
 ## Qué hace
 
 - **Diario de partidos:** resultado, tarjetas, rol, autoevaluación e incidencias minuto a minuto. Las tarjetas se pueden contar solas a partir de las incidencias.
+- **Rellenar con el acta:** se sube una captura de la ficha del partido y se leen la fecha, los equipos, el resultado y las tarjetas con su minuto. La lectura se hace en el propio dispositivo, sin enviar la imagen, y se puede corregir todo antes de guardar.
 - **Sin cobertura:** los partidos se pueden apuntar sin conexión; se guardan en el móvil y se envían solos cuando vuelve.
 - **Análisis de decisiones:** en qué tipo de jugadas y en qué momento del partido se falla más.
 - **Estadísticas e informe:** evolución, resumen por competición, aciertos por regla y un informe de la temporada en PDF.
-- **Tests de reglamento:** 340 preguntas de las 17 reglas, con explicación y un modo para repasar solo los fallos.
+- **Tests de reglamento:** 649 preguntas de las 17 reglas (edición 2026/27), con explicación, la regla y la página del reglamento donde está la respuesta, y un modo para repasar solo los fallos.
 - **Seguimiento físico:** marcas y entrenamientos, comparados con los mínimos oficiales o con los que pida cada colegio. También se pueden añadir pruebas propias.
 - **Cuentas:** plan gratuito con límites y 30 días de Premium de prueba. El pago no está implementado.
 
@@ -64,11 +65,11 @@ Algunas decisiones:
 
 Para que se envíen los correos de recuperación, copia `config/local.ejemplo.php` como `config/local.php` y pon los datos de una cuenta SMTP. Ese archivo no se sube a GitHub. Sin él, todo lo demás funciona igual.
 
-Si ya tenías la base de datos creada, importa los archivos `sql/actualizacion_*.sql`, primero `seguridad` y después `mejoras`: añaden lo nuevo sin borrar nada.
+Si ya tenías la base de datos creada, importa los archivos `sql/actualizacion_*.sql`, en este orden: `seguridad`, `mejoras` y `preguntas`. Añaden lo nuevo sin borrar nada.
 
 ## Pruebas automáticas
 
-56 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
+61 pruebas hacen peticiones HTTP reales a la API y comprueban, entre otras cosas, los permisos entre usuarios, el bloqueo por intentos, la recuperación de la contraseña, la validación, los límites del plan gratuito y la corrección de los tests. Se ejecutan en GitHub con cada cambio.
 
 ```
 node --test pruebas/api.test.mjs

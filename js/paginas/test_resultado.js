@@ -73,7 +73,11 @@ function resultadoCorreccion(detalle) {
         if (!bien) {
             html += '<p>Respuesta correcta: <strong>' + escaparHtml(d.correcta_texto) + '</strong></p>';
         }
-        html += '<p class="apagado">' + escaparHtml(d.explicacion) + '</p></article>';
+        html += '<p class="apagado">' + escaparHtml(d.explicacion) + '</p>';
+        if (!bien) {
+            html += citaReglamento(d.referencia, d.pagina);
+        }
+        html += '</article>';
     }
     caja.innerHTML = html;
 }

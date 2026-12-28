@@ -5,8 +5,8 @@
  * Paso 2: se muestran una a una. Al pulsar "Comprobar" se marca la correcta y la explicación.
  * Al acabar, mandamos todas las respuestas a PHP, que vuelve a corregir y guarda la nota.
  *
- * Cada pregunta tiene: id, enunciado, regla, explicacion, correcta (id de la opción buena)
- * y opciones (lista con id y texto).
+ * Cada pregunta tiene: id, enunciado, regla, explicacion, referencia y pagina (dónde está en el
+ * reglamento), correcta (id de la opción buena) y opciones (lista con id y texto).
  */
 var testPreguntas = [];   // las preguntas del test
 var testActual = 0;       // posición de la pregunta que se está viendo (empieza en 0)
@@ -62,6 +62,14 @@ function paginaTest() {
                     <a class="btn btn-secundario" href="#estadisticas">Ver mis aciertos por regla</a>
                 </div>
             </section>
+
+            <section class="tarjeta" aria-labelledby="t-reglamento" style="margin-top:1rem;max-width:760px">
+                <h2 id="t-reglamento">Reglamento oficial</h2>
+                <p class="apagado">Las Reglas de Juego ${REGLAMENTO_EDICION} del IFAB, en español (PDF de 24 MB). Se abre desde su web y puedes guardarlo en tu dispositivo.</p>
+                <div class="acciones" style="margin-top:0">
+                    <a class="btn btn-secundario" href="${REGLAMENTO_PDF}" target="_blank" rel="noopener">${icono('libro')} Descargar reglamento</a>
+                </div>
+            </section>
         </div>
 
         <!-- Paso 2: las preguntas (se ve al empezar) -->
@@ -108,7 +116,7 @@ function paginaTest() {
                 mostrarAviso('info', 'Has hecho los ' + respuesta.limite + ' tests de esta semana. El contador se reinicia el lunes.');
             }
         }
-        document.getElementById('texto-limite').textContent = texto;
+        document.getElementById('texto-limite').textContent = respuesta.totalPreguntas + ' preguntas de las 17 reglas. ' + texto;
 
         // Preguntas pendientes de repasar
         var pendientes = respuesta.pendientesRepaso;
@@ -333,6 +341,7 @@ function testCorregir(elegida) {
     negrita.textContent = titulo + ' ';
     mensaje.appendChild(negrita);
     mensaje.appendChild(document.createTextNode(pregunta.explicacion));
+    mensaje.insertAdjacentHTML('beforeend', citaReglamento(pregunta.referencia, pregunta.pagina));
     mensaje.hidden = false;
 
     // Cambiamos los botones
